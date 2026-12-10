@@ -1,6 +1,51 @@
 /* glassUP Web — dati demo, stato e calcoli condivisi. */
 
 const LS_KEY = 'glassup-web-v1';
+const LS_ARGO_API_KEY = 'glassup-argo-api';
+const LS_ARGO_SESSION_KEY = 'glassup-argo-session';
+
+/* Inserisci qui l'URL del tuo Cloudflare Worker (vedi worker/README.md) per abilitare
+   il login diretto a tutti gli utenti senza configurazione manuale. */
+const GLASSUP_DEFAULT_API = '';
+
+function getArgoApiUrl() {
+  try {
+    const saved = (localStorage.getItem(LS_ARGO_API_KEY) || '').trim();
+    if (saved) return saved.replace(/\/+$/, '');
+  } catch {}
+  return GLASSUP_DEFAULT_API.trim().replace(/\/+$/, '');
+}
+
+function setArgoApiUrl(url) {
+  try {
+    const clean = String(url || '').trim().replace(/\/+$/, '');
+    if (clean) localStorage.setItem(LS_ARGO_API_KEY, clean);
+    else localStorage.removeItem(LS_ARGO_API_KEY);
+  } catch {}
+}
+
+function loadArgoSession() {
+  try {
+    const raw = localStorage.getItem(LS_ARGO_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveArgoSession(session) {
+  try {
+    if (session && session.refreshToken) {
+      localStorage.setItem(LS_ARGO_SESSION_KEY, JSON.stringify(session));
+    } else {
+      localStorage.removeItem(LS_ARGO_SESSION_KEY);
+    }
+  } catch {}
+}
+
+function clearArgoSession() {
+  try { localStorage.removeItem(LS_ARGO_SESSION_KEY); } catch {}
+}
 
 /* ---------------- Dati demo (allineati a DemoData.kt) ---------------- */
 
@@ -585,6 +630,8 @@ const ICON = {
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="7.1"/><path d="m16.2 16.2 4.4 4.4"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a2.8 2.8 0 0 0 3.8 3.8"/><path d="M9.9 5.2A10.3 10.3 0 0 1 12 5c6 0 9.5 7 9.5 7a16.5 16.5 0 0 1-3.3 4.3"/><path d="M6.4 6.5C3.9 8.3 2.5 12 2.5 12s3.5 7 9.5 7c1.7 0 3.2-.4 4.5-1.1"/></svg>',
 };
 
 function icona(nome) { return ICON[nome] || ''; }

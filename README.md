@@ -23,13 +23,10 @@ La media predefinita è quella **ufficiale di DiDiUP** (campo `mediaGenerale` de
 
 ## Dati veri sul sito
 
-Il login diretto al registro dentro una pagina web non è possibile: la procedura di Argo finisce su un indirizzo `it.argosoft.didup.famiglia.new://…`, che solo l'app sa aprire, e il browser blocca le chiamate cross-origin alle API del registro. glassUP quindi **non ti chiede mai le credenziali**.
+Il sito supporta **due modalità**:
 
-Ci sono due strade sicure:
-
-1. **Segnalibro magico (iPhone/Safari e desktop)** — da *Collega il registro*:
-   accedi tu al portale ufficiale `portaleargo.it/famiglia`, installa il segnalibro fornito dal sito, aprilo sulla pagina dei voti: i dati vengono copiati negli appunti e poi incollati in glassUP. Nessuna credenziale passa da glassUP.
-2. **File JSON** — l'app Android (dalla 1.7) esporta i dati in *Personalizza → Dati e backup*; il sito li importa da file.
+1. **Login diretto (Codice scuola + Utente + Password, consigliato su iPhone)** — identico all'app Android, tramite il Cloudflare Worker gratuito in [`worker/worker.js`](./worker/worker.js) (stateless: aggira i blocchi CORS del browser e il redirect `it.argosoft.didup.famiglia.new://`, senza salvare password). Vedi [`worker/README.md`](./worker/README.md) per il deploy in 2 minuti.
+2. **SPID/CIE o import manuale** — tramite **Segnalibro magico** da Safari su `portaleargo.it/famiglia` oppure **File JSON** esportato dall'app Android.
 
 ## PWA
 

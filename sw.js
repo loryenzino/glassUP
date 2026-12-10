@@ -1,5 +1,5 @@
 /* glassUP web — service worker: shell offline + aggiornamenti rapidi. */
-const VERSION = 'glassup-v1.1.0';
+const VERSION = 'glassup-v1.2.0';
 const SHELL = [
   './',
   './index.html',

@@ -172,11 +172,186 @@
     renderOverlay();
   }
 
+  /* ---------------- Login / Sync Argo ---------------- */
+
+  function applicaDatiImportati(obj, { keepProgress = false } = {}) {
+    const prevKey = `${DATA.scuola || ''}:${DATA.utente || ''}`;
+    const nextKey = `${obj.scuola || ''}:${obj.utente || ''}`;
+    const stessoAccount = esisteImport() && prevKey === nextKey && nextKey !== ':';
+    DATA = normalizzaImport(obj);
+    state.settings.profilo = 0;
+    saveImported();
+    if (!keepProgress && !stessoAccount) {
+      state.progress.aperte = {};
+      state.progress.focusMinuti = 0;
+      state.progress.focusStreak = 0;
+      state.progress.bustaGiorno = '';
+      state.progress.streakBuste = 0;
+    }
+    saveState();
+  }
+
+  async function chiamaWorker(path, payload) {
+    const base = getArgoApiUrl();
+    if (!base) {
+      throw new Error('Configura prima l’URL del server ponte (Cloudflare Worker).');
+    }
+    const resp = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    let json = null;
+    try { json = await resp.json(); } catch {}
+    if (!resp.ok || !json?.ok) {
+      const err = new Error(json?.error || `Errore del server (HTTP ${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    return json;
+  }
+
+  async function eseguiLoginArgo() {
+    if (state.loginLoading) return;
+    const scuola = (document.getElementById('argo-scuola')?.value || state.loginDraft?.scuola || '').trim().toUpperCase();
+    const utente = (document.getElementById('argo-utente')?.value || state.loginDraft?.utente || '').trim();
+    const password = document.getElementById('argo-password')?.value ?? state.loginDraft?.password ?? '';
+    const remember = document.getElementById('argo-remember')?.checked ?? (state.loginDraft?.remember !== false);
+
+    state.loginDraft = { scuola, utente, password, remember };
+
+    if (!getArgoApiUrl()) {
+      state.loginError = 'Inserisci prima l’URL del server ponte qui sopra.';
+      renderOverlay();
+      return;
+    }
+    if (!scuola || !utente || !password) {
+      state.loginError = 'Compila codice scuola, utente e password.';
+      renderOverlay();
+      return;
+    }
+
+    state.loginLoading = true;
+    state.loginError = '';
+    renderOverlay();
+
+    try {
+      const res = await chiamaWorker('/login', { codiceScuola: scuola, username: utente, password });
+      applicaDatiImportati(res.data, { keepProgress: false });
+      if (remember && res.refreshToken) {
+        saveArgoSession({
+          refreshToken: res.refreshToken,
+          expiresAt: res.expiresAt,
+          scuola,
+          utente,
+        });
+      } else {
+        clearArgoSession();
+      }
+      state.loginDraft = null;
+      state.loginError = '';
+      state.loginShowPw = false;
+      closeOverlay();
+      refreshUI();
+      toast(`Accesso riuscito · ${DATA.voti.length} voti caricati`);
+    } catch (err) {
+      state.loginError = err?.message || 'Accesso fallito. Controlla i dati e riprova.';
+    } finally {
+      state.loginLoading = false;
+      if (state.overlay === 'collega') renderOverlay();
+    }
+  }
+
+  async function sincronizzaArgo({ fromButton = false } = {}) {
+    if (state.loginLoading) return;
+    const sess = loadArgoSession();
+    const apiUrl = getArgoApiUrl();
+    if (!sess?.refreshToken || !apiUrl) {
+      if (fromButton) {
+        openOverlay('collega');
+        return;
+      }
+      toast('Dati aggiornati');
+      refreshUI();
+      return;
+    }
+
+    state.loginLoading = true;
+    state.loginError = '';
+    if (state.overlay === 'collega') renderOverlay();
+    else toast('Sincronizzo con Argo…');
+
+    try {
+      const res = await chiamaWorker('/refresh', {
+        refreshToken: sess.refreshToken,
+        codiceScuola: sess.scuola || DATA.scuola || '',
+        username: sess.utente || DATA.utente || '',
+      });
+      applicaDatiImportati(res.data, { keepProgress: true });
+      saveArgoSession({
+        ...sess,
+        refreshToken: res.refreshToken || sess.refreshToken,
+        expiresAt: res.expiresAt || sess.expiresAt,
+      });
+      if (state.overlay === 'collega') closeOverlay();
+      refreshUI();
+      toast(`Dati aggiornati · ${DATA.voti.length} voti`);
+    } catch (err) {
+      if (err?.status === 401) {
+        clearArgoSession();
+        state.loginError = 'Sessione scaduta: reinserisci la password.';
+        if (state.overlay !== 'collega') openOverlay('collega');
+        else renderOverlay();
+      } else {
+        const msg = err?.message || 'Impossibile aggiornare da Argo.';
+        if (state.overlay === 'collega') {
+          state.loginError = msg;
+          renderOverlay();
+        } else {
+          toast(msg);
+        }
+      }
+    } finally {
+      state.loginLoading = false;
+      if (state.overlay === 'collega') renderOverlay();
+    }
+  }
+
+  async function salvaVerificaApiUrl() {
+    const inp = document.getElementById('argo-api-url');
+    const raw = (inp?.value || '').trim().replace(/\/+$/, '');
+    if (!raw) {
+      state.loginError = 'Incolla l’URL del Worker (es. https://glassup-auth.tuonome.workers.dev).';
+      renderOverlay();
+      return;
+    }
+    if (!/^https?:\/\//i.test(raw)) {
+      state.loginError = 'L’URL deve iniziare con https://';
+      renderOverlay();
+      return;
+    }
+    state.loginLoading = true;
+    state.loginError = '';
+    renderOverlay();
+    try {
+      const resp = await fetch(`${raw}/health`);
+      const json = await resp.json();
+      if (!resp.ok || !json?.ok) throw new Error('Risposta non valida dal server');
+      setArgoApiUrl(raw);
+      toast('Server ponte collegato');
+    } catch {
+      setArgoApiUrl(raw);
+      state.loginError = 'URL salvato, ma /health non risponde ancora. Verifica che il Worker sia deployato.';
+    } finally {
+      state.loginLoading = false;
+      renderOverlay();
+    }
+  }
+
   function gestisciAzione(act, el) {
     switch (act) {
       case 'refresh':
-        toast('Dati aggiornati');
-        refreshUI();
+        sincronizzaArgo({ fromButton: false });
         break;
       case 'settings': openOverlay('settings'); break;
       case 'close-overlay': closeOverlay(); break;
@@ -248,13 +423,60 @@
         const i = Number(el.dataset.i);
         state.settings.profilo = i;
         state.settings.nome = '';
-        DATA.nome = (DATA.profili || [])[i] || DATA.nome;
+        if (Array.isArray(DATA.profiliData) && DATA.profiliData[i]) {
+          const allProfili = DATA.profili;
+          const allData = DATA.profiliData;
+          DATA = { ...DATA, ...allData[i], profili: allProfili, profiliData: allData };
+          saveImported();
+        } else {
+          DATA.nome = (DATA.profili || [])[i] || DATA.nome;
+        }
         saveState(); refreshUI();
         toast('Profilo: ' + DATA.nome);
         break;
       }
       case 'import': installaFileInput(); break;
-      case 'collega': openOverlay('collega'); break;
+      case 'collega':
+        state.loginError = '';
+        openOverlay('collega');
+        break;
+      case 'collega-tab':
+        state.collegaTab = el.dataset.v;
+        state.loginError = '';
+        renderOverlay();
+        break;
+      case 'toggle-pw': {
+        const d = state.loginDraft || (state.loginDraft = { scuola: '', utente: '', password: '', remember: true });
+        d.scuola = (document.getElementById('argo-scuola')?.value ?? d.scuola).toUpperCase();
+        d.utente = document.getElementById('argo-utente')?.value ?? d.utente;
+        d.password = document.getElementById('argo-password')?.value ?? d.password;
+        d.remember = document.getElementById('argo-remember')?.checked ?? d.remember;
+        state.loginShowPw = !state.loginShowPw;
+        renderOverlay();
+        break;
+      }
+      case 'argo-login':
+        eseguiLoginArgo();
+        break;
+      case 'argo-sync':
+        sincronizzaArgo({ fromButton: true });
+        break;
+      case 'argo-logout':
+        clearArgoSession();
+        state.loginError = '';
+        toast('Sessione disconnessa');
+        renderOverlay();
+        refreshUI();
+        break;
+      case 'save-api-url':
+        salvaVerificaApiUrl();
+        break;
+      case 'clear-api-url':
+        setArgoApiUrl('');
+        state.loginError = '';
+        toast('URL server rimosso');
+        renderOverlay();
+        break;
       case 'copy-bookmarklet': {
         const code = codiceBookmarklet();
         if (navigator.clipboard?.writeText) {
@@ -273,7 +495,11 @@
       case 'export': esportaDati(); break;
       case 'reset-data':
         if (confirm('Azzerare dati importati e progressi? L’app torna ai dati demo.')) {
-          try { localStorage.removeItem(LS_KEY); localStorage.removeItem('glassup-web-data'); } catch {}
+          try {
+            localStorage.removeItem(LS_KEY);
+            localStorage.removeItem('glassup-web-data');
+            clearArgoSession();
+          } catch {}
           location.reload();
         }
         break;
@@ -423,6 +649,14 @@
         if (body) body.innerHTML = searchBodyHtml(state.query);
         return;
       }
+      if (inp.dataset.loginField) {
+        const k = inp.dataset.loginField;
+        const d = state.loginDraft || (state.loginDraft = { scuola: '', utente: '', password: '', remember: true });
+        if (k === 'remember') d.remember = !!inp.checked;
+        else if (k === 'scuola') d.scuola = inp.value.toUpperCase();
+        else d[k] = inp.value;
+        return;
+      }
       if (field === 'nome') {
         state.settings.nome = inp.value;
         saveState();
@@ -454,6 +688,10 @@
     document.addEventListener('change', (e) => {
       const inp = e.target;
       if (!(inp instanceof HTMLElement)) return;
+      if (inp.dataset.loginField === 'remember') {
+        const d = state.loginDraft || (state.loginDraft = { scuola: '', utente: '', password: '', remember: true });
+        d.remember = !!inp.checked;
+      }
       if (inp.dataset.input === 'ora') {
         state.settings.oraNotifica = Number(inp.value);
         saveState();
@@ -472,6 +710,10 @@
         if (state.overlay) closeOverlay();
       }
       if (e.key === 'Enter' && e.target?.id === 'search-input') e.target.blur();
+      if (e.key === 'Enter' && e.target?.dataset?.loginField) {
+        e.preventDefault();
+        eseguiLoginArgo();
+      }
     });
 
     const reveal = document.getElementById('reveal');

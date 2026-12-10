@@ -79,7 +79,7 @@ function renderScopri() {
       </div>
     </div>
 
-    ${esisteImport() ? `<div class="demo-banner"><span>Dati importati sul dispositivo</span><span class="grow"></span><button data-act="settings">Gestisci</button></div>` : ''}
+    ${esisteImport() ? `<div class="demo-banner"><span>Dati importati sul dispositivo</span><span class="grow"></span>${loadArgoSession()?.refreshToken ? `<button data-act="refresh" style="margin-right:10px">Sincronizza</button>` : ''}<button data-act="settings">Gestisci</button></div>` : ''}
 
     <div class="hero" data-act="go-voti">
       <div class="eyebrow">${metodo}</div>
@@ -145,8 +145,8 @@ function renderScopri() {
       <button class="banner" data-act="collega">
         <div class="b-icon">🔗</div>
         <div class="grow">
-          <div class="b-title">${esisteImport() ? 'Aggiorna i tuoi dati' : 'Sei su iPhone? Collega il registro'}</div>
-          <div class="b-text">Porta i voti veri dal portale ufficiale, senza installare l'app.</div>
+          <div class="b-title">${esisteImport() ? 'Aggiorna o cambia account' : 'Accedi al registro Argo'}</div>
+          <div class="b-text">${esisteImport() ? 'Sincronizza i nuovi voti direttamente dal portale Argo.' : 'Inserisci codice scuola, utente e password — funziona anche da iPhone.'}</div>
         </div>
         ${icona('chev')}
       </button>

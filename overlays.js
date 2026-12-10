@@ -82,9 +82,9 @@ function htmlImpostazioni() {
           </div>
           <div class="settings-row" style="display:block">
             <div class="t" style="margin-bottom:4px">Dati reali</div>
-            <div class="d" style="margin-bottom:10px">Collega il registro dal portale ufficiale, oppure importa il file JSON esportato dall'app Android. Niente login dentro glassUP, niente credenziali salvate.</div>
+            <div class="d" style="margin-bottom:10px">Accedi direttamente ad Argo con codice scuola, utente e password, oppure importa da segnalibro / file JSON.</div>
             <div class="rowflex" style="flex-wrap:wrap">
-              <button class="btn small" data-act="collega">Collega il registro</button>
+              <button class="btn small" data-act="collega">${loadArgoSession()?.refreshToken ? 'Aggiorna / Account' : 'Accedi ad Argo'}</button>
               <button class="btn small ghost" data-act="import">Importa JSON</button>
               <button class="btn small ghost" data-act="export">Esporta</button>
               <button class="btn small ghost" data-act="reset-data" style="color:#FF6B6B">Reset demo</button>
@@ -982,56 +982,188 @@ function codiceBookmarklet() {
 }
 
 function htmlCollega() {
+  const tab = state.collegaTab || 'login';
+  const apiUrl = getArgoApiUrl();
+  const sess = loadArgoSession();
+  const draft = state.loginDraft || { scuola: sess?.scuola || '', utente: sess?.utente || '', password: '', remember: true };
+  const loading = !!state.loginLoading;
+  const showPw = !!state.loginShowPw;
   const code = codiceBookmarklet();
-  return `
-    ${sheetHead('Collega il registro')}
-    <div class="sheet-body">
-      <div class="sheet-title">I tuoi voti veri, anche da iPhone</div>
-      <div class="sheet-sub">Il login diretto ad Argo da Safari è bloccato dalle regole del browser (servirebbe una WebView). Questa è la via sicura: accedi tu al sito ufficiale, un segnalibro legge i voti dalla pagina e li copia per glassUP. Nessuna credenziale passa da noi.</div>
 
-      <div class="step-card">
-        <div class="step-n">1</div>
-        <div class="step-body">
-          <div class="t">Apri il registro ufficiale</div>
-          <div class="d">Accedi con le credenziali della scuola e vai nella sezione <b>Voti</b>.</div>
-          <a class="btn ghost small" style="margin-top:10px" href="https://portaleargo.it/famiglia/" target="_blank" rel="noopener">Apri portaleargo.it</a>
-        </div>
+  const serverBox = (openInline) => `
+    <div class="${openInline ? 'step-card' : ''}" style="${openInline ? 'display:block' : ''}">
+      <div class="t" style="font-size:13.5px;font-weight:750">${openInline ? '⚙️ Server ponte richiesto (una volta sola)' : 'Indirizzo server ponte (Cloudflare Worker)'}</div>
+      <div class="d" style="font-size:12px;color:var(--text-2);line-height:1.45;margin:4px 0 10px">
+        GitHub Pages è un sito statico: per far funzionare il login diretto da Safari/iPhone serve l'URL del tuo Worker gratuito (vedi <code>worker/README.md</code>).
       </div>
-
-      <div class="step-card">
-        <div class="step-n">2</div>
-        <div class="step-body">
-          <div class="t">Installa il segnalibro magico</div>
-          <div class="d">Copia il codice qui sotto e crea un segnalibro con quel codice al posto dell'indirizzo. Su iPhone: <b>Condividi → Aggiungi segnalibro</b>, poi <b>Modifica</b> e incolla il codice. Su computer: trascinalo nella barra dei preferiti.</div>
-          <div class="code-box"><textarea id="bookmarklet-code" readonly>${esc(code)}</textarea></div>
-          <button class="btn small" style="margin-top:10px" data-act="copy-bookmarklet">Copia il codice</button>
-        </div>
+      <input class="text-input" id="argo-api-url" type="url" inputmode="url" autocapitalize="none" autocorrect="off"
+        placeholder="https://glassup-auth.tuonome.workers.dev" value="${esc(apiUrl)}" />
+      <div class="rowflex" style="margin-top:10px;flex-wrap:wrap">
+        <button class="btn small" data-act="save-api-url" ${loading ? 'disabled' : ''}>Salva e verifica</button>
+        ${apiUrl && !GLASSUP_DEFAULT_API ? `<button class="btn ghost small" data-act="clear-api-url">Rimuovi</button>` : ''}
       </div>
-
-      <div class="step-card">
-        <div class="step-n">3</div>
-        <div class="step-body">
-          <div class="t">Torna sul registro e tocca il segnalibro</div>
-          <div class="d">Con la pagina dei voti aperta, tocca il segnalibro: i voti vengono copiati negli appunti.</div>
-        </div>
-      </div>
-
-      <div class="step-card">
-        <div class="step-n">4</div>
-        <div class="step-body">
-          <div class="t">Incolla qui</div>
-          <div class="d">Torna su glassUP, incolla nel riquadro e importa.</div>
-          <textarea class="text-input" id="incolla-dati" rows="5" placeholder='Incolla qui il testo copiato (inizia con {"app":"glassUP"…)'></textarea>
-          <div class="rowflex" style="margin-top:10px">
-            <button class="btn small" data-act="import-paste">Importa</button>
-            <button class="btn ghost small" data-act="import">Da file JSON</button>
-          </div>
-        </div>
-      </div>
-
-      ${esisteImport() ? `<div class="demo-banner" style="margin-top:14px">Stai già usando dati importati. Importare di nuovo sostituisce voti e progressi delle carte.</div>` : ''}
     </div>
   `;
+
+  return `
+    ${sheetHead('Accedi ad Argo')}
+    <div class="sheet-body">
+      <div class="segmented" style="margin-bottom:16px">
+        <button class="${tab === 'login' ? 'on' : ''}" data-act="collega-tab" data-v="login">Login diretto</button>
+        <button class="${tab === 'manual' ? 'on' : ''}" data-act="collega-tab" data-v="manual">Segnalibro / JSON</button>
+      </div>
+
+      ${tab === 'login' ? `
+        <div class="sheet-title">I tuoi voti veri, anche da iPhone</div>
+        <div class="sheet-sub">Stesso accesso dell'app Android: inserisci codice scuola, utente e password di Argo DidUP (senza SPID/CIE).</div>
+
+        ${sess?.refreshToken && esisteImport() ? `
+          <div class="ok-box">
+            <strong>Sessione attiva:</strong> ${esc(DATA.nome)} (${esc(DATA.scuola || sess.scuola || 'Argo')})
+            <div class="rowflex" style="margin-top:10px;flex-wrap:wrap">
+              <button class="btn small" data-act="argo-sync" ${loading ? 'disabled' : ''}>${loading ? 'Aggiorno…' : 'Aggiorna voti adesso'}</button>
+              <button class="btn ghost small" data-act="argo-logout" ${loading ? 'disabled' : ''}>Esci</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${!apiUrl ? serverBox(true) : ''}
+
+        <div class="login-card">
+          <div class="field-group">
+            <label class="field-label" for="argo-scuola">Codice scuola</label>
+            <input class="text-input" id="argo-scuola" data-login-field="scuola" maxlength="12"
+              autocapitalize="characters" autocorrect="off" autocomplete="organization"
+              placeholder="es. SC12345" value="${esc(draft.scuola)}" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="argo-utente">Utente</label>
+            <input class="text-input" id="argo-utente" data-login-field="utente"
+              autocapitalize="none" autocorrect="off" autocomplete="username"
+              placeholder="nome.cognome" value="${esc(draft.utente)}" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="argo-password">Password</label>
+            <div class="pw-wrap">
+              <input class="text-input" id="argo-password" data-login-field="password"
+                type="${showPw ? 'text' : 'password'}" autocomplete="current-password" enterkeyhint="go"
+                placeholder="••••••••" value="${esc(draft.password)}" />
+              <button type="button" class="pw-toggle" data-act="toggle-pw" aria-label="Mostra o nascondi password">
+                ${showPw ? icona('eyeOff') : icona('eye')}
+              </button>
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="argo-remember" data-login-field="remember" ${draft.remember !== false ? 'checked' : ''} />
+            <span>Resta connesso su questo dispositivo (salva solo il token di sessione, mai la password)</span>
+          </label>
+
+          ${state.loginError ? `<div class="err-box">${esc(state.loginError)}</div>` : ''}
+
+          <button class="btn" data-act="argo-login" ${loading ? 'disabled' : ''}>
+            ${loading ? 'Accesso ad Argo in corso…' : 'Accedi al registro'}
+          </button>
+        </div>
+
+        ${apiUrl ? `
+          <details class="server-details">
+            <summary>Server ponte configurato ▾</summary>
+            ${serverBox(false)}
+          </details>
+        ` : ''}
+      ` : `
+        <div class="sheet-title">Import manuale o SPID / CIE</div>
+        <div class="sheet-sub">Se accedi con SPID/CIE o preferisci non usare il server ponte, usa il segnalibro su Safari oppure importa il JSON dall'app Android.</div>
+
+        <div class="step-card">
+          <div class="step-n">1</div>
+          <div class="step-body">
+            <div class="t">Apri il registro ufficiale</div>
+            <div class="d">Accedi con SPID, CIE o credenziali e vai nella sezione <b>Voti</b>.</div>
+            <a class="btn ghost small" style="margin-top:10px" href="https://portaleargo.it/famiglia/" target="_blank" rel="noopener">Apri portaleargo.it</a>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-n">2</div>
+          <div class="step-body">
+            <div class="t">Installa il segnalibro magico</div>
+            <div class="d">Copia il codice qui sotto e crea un segnalibro con quel codice al posto dell'indirizzo. Su iPhone: <b>Condividi → Aggiungi segnalibro</b>, poi <b>Modifica</b> e incolla il codice.</div>
+            <div class="code-box"><textarea id="bookmarklet-code" readonly>${esc(code)}</textarea></div>
+            <button class="btn small" style="margin-top:10px" data-act="copy-bookmarklet">Copia il codice</button>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-n">3</div>
+          <div class="step-body">
+            <div class="t">Torna sul registro e tocca il segnalibro</div>
+            <div class="d">Con la pagina dei voti aperta, tocca il segnalibro: i voti vengono copiati negli appunti.</div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-n">4</div>
+          <div class="step-body">
+            <div class="t">Incolla o carica un file JSON</div>
+            <div class="d">Torna su glassUP, incolla nel riquadro qui sotto oppure importa il JSON esportato dall'app Android.</div>
+            <textarea class="text-input" id="incolla-dati" rows="5" placeholder='Incolla qui il testo copiato (inizia con {"app":"glassUP"…)'></textarea>
+            <div class="rowflex" style="margin-top:10px">
+              <button class="btn small" data-act="import-paste">Importa</button>
+              <button class="btn ghost small" data-act="import">Da file JSON</button>
+            </div>
+          </div>
+        </div>
+      `}
+
+      ${esisteImport() ? `<div class="demo-banner" style="margin:14px 0 0">Stai già usando dati reali salvati sul dispositivo.</div>` : ''}
+    </div>
+  `;
+}
+
+function normalizzaProfiloSingolo(obj) {
+  const col = ['#FA2D48', '#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#22D3EE'];
+  const materie = (obj.materie || obj.listaMaterie || []).map((m, i) => ({
+    pk: m.pk || m.pkMateria || `m${i + 1}`,
+    nome: m.nome || m.materia || `Materia ${i + 1}`,
+    faMedia: m.faMedia !== false,
+    colore: [col[i % col.length], '#1C1C22'],
+  }));
+  const voti = (obj.voti || []).map((v, i) => ({
+    id: `i${i}`,
+    pkMateria: v.pkMateria || (materie.find((m) => m.nome === (v.desMateria || v.materia))?.pk) || '',
+    desMateria: v.desMateria || v.materia || 'Materia',
+    numero: Number(v.numero ?? v.voto ?? v.valore),
+    prova: v.prova || v.tipoProva || 'Prova',
+    argomento: v.argomento || v.descrizione || '',
+    tipo: v.tipo || '',
+    data: (v.data || v.datEvento || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
+    docente: v.docente || '',
+    commento: v.commento || '',
+    faMenoMedia: !!v.faMenoMedia,
+    periodo: v.periodo || '1Q',
+  })).filter((v) => !isNaN(v.numero));
+  return {
+    ...DEMO,
+    nome: obj.nome || obj.studente || DEMO.nome,
+    scuola: obj.scuola || DEMO.scuola,
+    utente: obj.utente || DEMO.utente,
+    mediaGenerale: obj.mediaGenerale ?? obj.mediaVera ?? null,
+    periodo: obj.periodo || (obj.periodi?.[0]?.nome) || DEMO.periodo,
+    periodi: (obj.periodi && obj.periodi.length) ? obj.periodi : DEMO.periodi,
+    materie: materie.length ? materie : DEMO.materie,
+    voti,
+    compiti: obj.compiti ?? DEMO.compiti,
+    presenze: obj.presenze ?? obj.assenze ?? DEMO.presenze,
+    eventi: obj.eventi ?? DEMO.eventi,
+    note: obj.note ?? DEMO.note,
+    bacheca: obj.bacheca ?? DEMO.bacheca,
+    pagamenti: obj.pagamenti ?? DEMO.pagamenti,
+    promemoria: obj.promemoria ?? DEMO.promemoria,
+    fuoriclasse: obj.fuoriclasse ?? DEMO.fuoriclasse,
+    diario: obj.diario ?? obj.registro ?? DEMO.diario,
+  };
 }
 
 function importaIncollato() {
@@ -1074,44 +1206,15 @@ function esportaDati() {
 }
 
 function normalizzaImport(obj) {
-  const col = ['#FA2D48', '#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#22D3EE'];
-  const materie = (obj.materie || obj.listaMaterie || []).map((m, i) => ({
-    pk: m.pk || m.pkMateria || `m${i + 1}`,
-    nome: m.nome || m.materia || `Materia ${i + 1}`,
-    faMedia: m.faMedia !== false,
-    colore: [col[i % col.length], '#1C1C22'],
-  }));
-  const voti = (obj.voti || []).map((v, i) => ({
-    id: `i${i}`,
-    pkMateria: v.pkMateria || (materie.find((m) => m.nome === (v.desMateria || v.materia))?.pk) || '',
-    desMateria: v.desMateria || v.materia || 'Materia',
-    numero: Number(v.numero ?? v.voto ?? v.valore),
-    prova: v.prova || v.tipoProva || 'Prova',
-    argomento: v.argomento || v.descrizione || '',
-    tipo: v.tipo || '',
-    data: (v.data || v.datEvento || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
-    docente: v.docente || '',
-    commento: v.commento || '',
-    faMenoMedia: !!v.faMenoMedia,
-    periodo: v.periodo || '1Q',
-  })).filter((v) => !isNaN(v.numero));
-  const data = {
-    ...DEMO,
-    nome: obj.nome || obj.studente || DEMO.nome,
-    scuola: obj.scuola || DEMO.scuola,
-    mediaGenerale: obj.mediaGenerale ?? obj.mediaVera ?? DEMO.mediaGenerale,
-    materie: materie.length ? materie : DEMO.materie,
-    voti: voti.length ? voti : DEMO.voti,
-    compiti: obj.compiti || DEMO.compiti,
-    presenze: obj.presenze || obj.assenze || DEMO.presenze,
-    eventi: obj.eventi || DEMO.eventi,
-    note: obj.note || DEMO.note,
-    bacheca: obj.bacheca || DEMO.bacheca,
-    pagamenti: obj.pagamenti || DEMO.pagamenti,
-    promemoria: obj.promemoria || DEMO.promemoria,
-    diario: obj.diario || obj.registro || DEMO.diario,
-  };
-  return data;
+  const base = normalizzaProfiloSingolo(obj);
+  const profiliData = Array.isArray(obj.profiliData) && obj.profiliData.length
+    ? obj.profiliData.map(normalizzaProfiloSingolo)
+    : null;
+  base.profili = Array.isArray(obj.profili) && obj.profili.length
+    ? obj.profili
+    : (profiliData ? profiliData.map((p) => p.nome) : [base.nome]);
+  if (profiliData) base.profiliData = profiliData;
+  return base;
 }
 
 function importaFile(file) {
