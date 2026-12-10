@@ -6,7 +6,7 @@ const LS_ARGO_SESSION_KEY = 'glassup-argo-session';
 
 /* Inserisci qui l'URL del tuo Cloudflare Worker (vedi worker/README.md) per abilitare
    il login diretto a tutti gli utenti senza configurazione manuale. */
-const GLASSUP_DEFAULT_API = '';
+const GLASSUP_DEFAULT_API = 'https://glassup-argo-proxy.lorenzo-quartarone.workers.dev';
 
 function getArgoApiUrl() {
   try {
