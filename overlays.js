@@ -1,0 +1,1135 @@
+/* glassUP Web — overlay: impostazioni, strumenti, compiti, focus, presenze, eventi, bacheca, dettaglio, buste. */
+
+/* ---------------- Helper ---------------- */
+
+function sheetHead(titolo, extra = '') {
+  return `<div class="sheet-head">
+    <button class="icon-btn" data-act="close-overlay" aria-label="Indietro">${icona('back')}</button>
+    <h2>${esc(titolo)}</h2>
+    ${extra || '<div class="spacer"></div>'}
+  </div>`;
+}
+
+function openOverlay(kind, param = null) {
+  state.overlay = kind;
+  state.overlayParam = param;
+  renderOverlay();
+  const el = $('#overlay');
+  el.classList.add('open');
+  el.scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeOverlay() {
+  fermaFocusSeNecessario();
+  state.overlay = null;
+  state.overlayParam = null;
+  $('#overlay').classList.remove('open');
+  $('#overlay').innerHTML = '';
+  document.body.style.overflow = '';
+  renderScreens();
+  aggiornaBadgeBuste();
+}
+
+function renderOverlay() {
+  const el = $('#overlay');
+  if (!el || !state.overlay) return;
+  const k = state.overlay;
+  if (k === 'settings') el.innerHTML = htmlImpostazioni();
+  else if (k === 'tools') el.innerHTML = htmlStrumenti();
+  else if (k === 'homework') el.innerHTML = htmlCompiti();
+  else if (k === 'focus') el.innerHTML = htmlFocus();
+  else if (k === 'attendance') el.innerHTML = htmlPresenze();
+  else if (k === 'events') el.innerHTML = htmlEventi();
+  else if (k === 'board') el.innerHTML = htmlBacheca();
+  else if (k === 'subject') el.innerHTML = htmlMateria(state.overlayParam);
+  else if (k === 'collega') el.innerHTML = htmlCollega();
+  else el.innerHTML = '';
+}
+
+/* ---------------- Impostazioni ---------------- */
+
+const ACCENTI = ['#FA2D48', '#FF375F', '#F97316', '#FBBF24', '#34D399', '#22D3EE', '#0A84FF', '#5E5CE6', '#BF5AF2', '#8B5CF6', '#EC4899', '#FFFFFF'];
+
+function htmlImpostazioni() {
+  const s = state.settings;
+  const profili = DATA.profili || [];
+  const dataAgg = new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `
+    ${sheetHead('Personalizza')}
+    <div class="sheet-body">
+      <div class="settings-group">
+        <div class="label">Account</div>
+        <div class="box">
+          <div class="settings-row">
+            <div class="grow">
+              <div class="t">${esc(DATA.nome)}</div>
+              <div class="d">${esc(DATA.scuola)} · ${esc(DATA.utente)}${esisteImport() ? ' · dati importati' : ' · dati demo'}</div>
+            </div>
+          </div>
+          ${profili.length > 1 ? `<div class="settings-row">
+            <div class="grow">
+              <div class="t">Profili</div>
+              <div class="d">Tocca per cambiare</div>
+            </div>
+          </div>
+          <div style="padding:10px 15px 14px" class="rowflex">
+            ${profili.map((p, i) => `<button class="chip ${s.profilo === i ? 'active' : ''}" data-act="profilo" data-i="${i}">${esc(p)}</button>`).join('')}
+          </div>` : ''}
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:8px">Soprannome mostrato in home</div>
+            <input class="text-input" data-input="nome" maxlength="24" placeholder="${esc(DATA.nome)}" value="${esc(s.nome)}" />
+          </div>
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:4px">Dati reali</div>
+            <div class="d" style="margin-bottom:10px">Collega il registro dal portale ufficiale, oppure importa il file JSON esportato dall'app Android. Niente login dentro glassUP, niente credenziali salvate.</div>
+            <div class="rowflex" style="flex-wrap:wrap">
+              <button class="btn small" data-act="collega">Collega il registro</button>
+              <button class="btn small ghost" data-act="import">Importa JSON</button>
+              <button class="btn small ghost" data-act="export">Esporta</button>
+              <button class="btn small ghost" data-act="reset-data" style="color:#FF6B6B">Reset demo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="label">Tema</div>
+        <div class="box">
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:9px">Modalità</div>
+            <div class="segmented">
+              ${['system', 'light', 'dark'].map((v) => `<button class="${s.theme === v ? 'on' : ''}" data-act="theme" data-v="${v}">${v === 'system' ? 'Sistema' : v === 'light' ? 'Chiaro' : 'Scuro'}</button>`).join('')}
+            </div>
+          </div>
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:9px">Colore accento</div>
+            <div class="swatches">
+              ${ACCENTI.map((c) => `<button class="swatch ${s.accent.toUpperCase() === c.toUpperCase() ? 'on' : ''}" style="background:${c}" data-act="accent" data-color="${c}" aria-label="${c}"></button>`).join('')}
+              <label class="swatch custom" title="Personalizzato" style="background:conic-gradient(#ff3b30,#ffcc00,#34c759,#0a84ff,#bf5af2,#ff3b30)">
+                <input type="color" data-input="accent-custom" value="${esc(s.accent)}" />
+              </label>
+            </div>
+          </div>
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:9px">Sfondo</div>
+            <div class="segmented">
+              ${[['aurora', 'Aurora'], ['tramonto', 'Tramonto'], ['mono', 'Mono'], ['neon', 'Neon'], ['ghiaccio', 'Ghiaccio']].map(([v, l]) => `<button class="${s.background === v ? 'on' : ''}" data-act="background" data-v="${v}">${l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="settings-row" style="display:block">
+            <div class="rowflex"><div class="grow t">Dimensione testo</div><span class="muted tiny" id="font-label">${s.fontScale}%</span></div>
+            <input type="range" min="85" max="130" step="5" value="${s.fontScale}" data-input="font" />
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Animazioni</div><div class="d">Transizioni e bolle della barra</div></div>
+            <button class="switch ${s.animazioni ? 'on' : ''}" data-act="toggle-anim" aria-label="Animazioni"></button>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Vibrazione</div><div class="d">Feedback aptico sui tab</div></div>
+            <button class="switch ${s.aptica ? 'on' : ''}" data-act="toggle-aptica" aria-label="Vibrazione"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="label">Privacy e media</div>
+        <div class="box">
+          <div class="settings-row">
+            <div class="grow"><div class="t">Nascondi i voti</div><div class="d">Sostituisce ogni voto con •••</div></div>
+            <button class="switch ${s.nascondiVoti ? 'on' : ''}" data-act="toggle-hide-grades"></button>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Nascondi la media</div><div class="d">La hero mostra •••</div></div>
+            <button class="switch ${s.nascondiMedia ? 'on' : ''}" data-act="toggle-hide-avg"></button>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Media finta</div><div class="d">Mostra un valore scelto da te</div></div>
+            <button class="switch ${s.mediaFinta ? 'on' : ''}" data-act="toggle-fake"></button>
+          </div>
+          <div class="settings-row" style="display:block;${s.mediaFinta ? '' : 'opacity:.45'}">
+            <div class="rowflex"><div class="grow t">Valore della media finta</div><span class="muted tiny" id="finta-label">${fmt(s.finta)}</span></div>
+            <input type="range" min="5" max="10" step="0.1" value="${s.finta}" data-input="finta" ${s.mediaFinta ? '' : 'disabled'} />
+          </div>
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:4px">Metodo della media</div>
+            <div class="d" style="margin-bottom:10px">DiDiUP calcola la media delle medie di materia e la fornisce già pronta: usiamo lo stesso valore ufficiale.</div>
+            <div class="segmented">
+              <button class="${s.mediaDelleMedie ? 'on' : ''}" data-act="method" data-v="1">Media DiDiUP</button>
+              <button class="${!s.mediaDelleMedie ? 'on' : ''}" data-act="method" data-v="0">Tutti i voti</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="label">Notifiche</div>
+        <div class="box">
+          <div class="settings-row">
+            <div class="grow"><div class="t">Promemoria del giorno prima</div><div class="d">Una notifica alle ${s.oraNotifica}:00 con gli impegni di domani</div></div>
+            <button class="switch ${s.notifiche ? 'on' : ''}" data-act="toggle-notifiche"></button>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Ora della notifica</div><div class="d">Dalle 6 alle 23</div></div>
+            <select class="select" data-input="ora">
+              ${Array.from({ length: 18 }, (_, i) => i + 6).map((h) => `<option value="${h}" ${h === s.oraNotifica ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}
+            </select>
+          </div>
+          <div class="settings-row">
+            <button class="btn ghost" data-act="test-notifica">Invia una notifica di prova</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="label">Informazioni</div>
+        <div class="box">
+          <div class="settings-row" style="display:block">
+            <div class="t">glassUP 1.7 · web</div>
+            <div class="d">Dati aggiornati: ${dataAgg} · ${(DATA.voti || []).length} voti</div>
+          </div>
+          <div class="settings-row" style="display:block">
+            <div class="d" style="line-height:1.5">Progetto non ufficiale, non affiliato ad Argo Software. Le credenziali non vengono mai chieste né salvate: su Safari il login ad Argo non è tecnicamente possibile per via delle restrizioni del browser. I dati mostrati sono demo o importati da te.</div>
+          </div>
+          ${window._installPrompt ? `<div class="settings-row"><button class="btn" data-act="install-app">Installa sulla Home</button></div>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------------- Strumenti ---------------- */
+
+function htmlStrumenti() {
+  const tab = state.toolsTab || 'calc';
+  return `
+    ${sheetHead('Strumenti')}
+    <div class="sheet-body">
+      <div class="tool-tabs">
+        <div class="segmented">
+          <button class="${tab === 'calc' ? 'on' : ''}" data-act="tools-tab" data-v="calc">Calcolatrice</button>
+          <button class="${tab === 'suff' ? 'on' : ''}" data-act="tools-tab" data-v="suff">Sufficienza</button>
+          <button class="${tab === 'pagella' ? 'on' : ''}" data-act="tools-tab" data-v="pagella">Pagella</button>
+        </div>
+      </div>
+      ${tab === 'calc' ? htmlCalcolatrice() : tab === 'suff' ? htmlSufficienza() : htmlPagella()}
+    </div>
+  `;
+}
+
+function htmlCalcolatrice() {
+  const c = state.calc || { expr: '', res: '0' };
+  return `
+    <div class="calc-display">
+      <div class="expr">${esc(c.expr || ' ')}</div>
+      <div class="res">${esc(c.res)}</div>
+    </div>
+    <div class="calc-grid">
+      ${[
+        ['C', 'fn'], ['(', 'fn'], [')', 'fn'], ['÷', 'op'],
+        ['7', ''], ['8', ''], ['9', ''], ['×', 'op'],
+        ['4', ''], ['5', ''], ['6', ''], ['−', 'op'],
+        ['1', ''], ['2', ''], ['3', ''], ['+', 'op'],
+        ['√', 'fn'], ['0', ''], [',', ''], ['=', 'eq'],
+        ['^', 'fn'], ['%', 'fn'], ['sin', 'fn'], ['cos', 'fn'],
+        ['ln', 'fn'], ['abs', 'fn'], ['tan', 'fn'], ['⌫', 'fn'],
+      ].map(([k, cls]) => `<button class="calc-key ${cls}" data-act="calc-key" data-k="${esc(k)}">${k}</button>`).join('')}
+    </div>
+    <div style="padding:12px 16px;color:var(--text-3);font-size:11px;text-align:center">
+      Supporta + − × ÷ % ^ ( ), radice, sin, cos, tan, ln, abs. Virgola o punto.
+    </div>
+  `;
+}
+
+function evalExpr(src) {
+  const s = src.replace(/,/g, '.').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\s+/g, '');
+  let i = 0;
+  const peek = () => s[i];
+  const eat = (c) => { if (s[i] === c) { i++; return true; } return false; };
+  function parseExpr() {
+    let v = parseTerm();
+    while (peek() === '+' || peek() === '-') {
+      const op = s[i++];
+      const r = parseTerm();
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  }
+  function parseTerm() {
+    let v = parsePower();
+    while (peek() === '*' || peek() === '/' || peek() === '%') {
+      const op = s[i++];
+      const r = parsePower();
+      if (op === '*') v *= r;
+      else if (op === '/') { if (r === 0) throw new Error('Divisione per zero'); v /= r; }
+      else v %= r;
+    }
+    return v;
+  }
+  function parsePower() {
+    let v = parseUnary();
+    if (eat('^')) v = Math.pow(v, parsePower());
+    return v;
+  }
+  function parseUnary() {
+    if (eat('+')) return parseUnary();
+    if (eat('-')) return -parseUnary();
+    return parsePrimary();
+  }
+  function parsePrimary() {
+    if (eat('(')) { const v = parseExpr(); if (!eat(')')) throw new Error('Parentesi non chiusa'); return v; }
+    const fn = s.slice(i).match(/^(sqrt|sin|cos|tan|ln|abs)/);
+    if (fn) {
+      i += fn[0].length;
+      if (!eat('(')) throw new Error('Manca parentesi');
+      const v = parseExpr();
+      if (!eat(')')) throw new Error('Parentesi non chiusa');
+      switch (fn[0]) {
+        case 'sqrt': return Math.sqrt(v);
+        case 'sin': return Math.sin(v);
+        case 'cos': return Math.cos(v);
+        case 'tan': return Math.tan(v);
+        case 'ln': return Math.log(v);
+        case 'abs': return Math.abs(v);
+      }
+    }
+    const num = s.slice(i).match(/^\d+(\.\d+)?|^\.\d+/);
+    if (!num) throw new Error('Espressione non valida');
+    i += num[0].length;
+    return parseFloat(num[0]);
+  }
+  const v = parseExpr();
+  if (i < s.length) throw new Error('Espressione non valida');
+  if (!isFinite(v)) throw new Error('Risultato non valido');
+  return Math.round(v * 1e6) / 1e6;
+}
+
+function htmlSufficienza() {
+  const target = state.suffTarget ?? 6;
+  const materia = state.suffMateria || 'Generale';
+  let voti;
+  if (materia === 'Generale') {
+    voti = (DATA.voti || []).filter((v) => !v.faMenoMedia).map((v) => Number(v.numero));
+  } else {
+    voti = (DATA.voti || []).filter((v) => materiaDi(v).pk === materia && !v.faMenoMedia).map((v) => Number(v.numero));
+  }
+  const r = calcolaSufficienza(target, voti);
+  const nomeMat = materia === 'Generale' ? 'Generale' : (DATA.materie.find((m) => m.pk === materia)?.nome || '');
+  return `
+    <div class="list-card" style="margin:0 0 14px">
+      <div class="settings-row" style="display:block">
+        <div class="rowflex"><div class="grow t">Obiettivo</div><span class="pill on">${target}</span></div>
+        <input type="range" min="6" max="9" step="0.5" value="${target}" data-input="suff-target" />
+      </div>
+      <div class="settings-row" style="display:block">
+        <div class="t" style="margin-bottom:8px">Materia</div>
+        <div class="chip-scroll" style="padding:0">
+          <button class="chip ${materia === 'Generale' ? 'active' : ''}" data-act="suff-materia" data-pk="Generale">Generale</button>
+          ${(DATA.materie || []).map((m) => `<button class="chip ${materia === m.pk ? 'active' : ''}" data-act="suff-materia" data-pk="${esc(m.pk)}">${esc(m.nome)}</button>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="result-box">
+      <div class="rb-k">${esc(nomeMat)} · obiettivo ${fmtVoto(target)}</div>
+      <div class="rb-v" style="color:${r.ok ? 'var(--accent)' : '#FF6B6B'}">${esc(r.testo)}</div>
+      <div class="rb-s">${voti.length ? `${voti.length} voti · media attuale ${fmt(avg(voti))}` : 'Nessun voto disponibile'}</div>
+    </div>
+    <div class="settings-group" style="margin-top:16px">
+      <div class="label">Come funziona</div>
+      <div class="box"><div class="settings-row" style="display:block"><div class="d" style="line-height:1.5;font-size:12.5px">Calcoliamo il numero minimo di voti (da 6 a 10) che ti serve per raggiungere l'obiettivo. La strada più corta è quella con meno voti necessari.</div></div></div>
+    </div>
+  `;
+}
+
+function htmlPagella() {
+  const materie = materieConMedia('TUTTI');
+  return `
+    <div class="settings-group" style="margin-bottom:10px">
+      <div class="label">Voto proposto</div>
+      <div class="box">
+        ${materie.map((m) => {
+          const r = arrotondaPagella(m.media);
+          return `<div class="pagella-row">
+            <div class="pg-name">${esc(m.materia.nome)}</div>
+            <div class="pg-media">media ${fmt(m.media)}</div>
+            <div class="pg-round">${r == null ? '—' : r}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="label">Regola</div>
+      <div class="box"><div class="settings-row" style="display:block"><div class="d" style="line-height:1.5;font-size:12.5px">Si arrotonda la media delle medie di materia: sotto ,50 si scende, da ,50 in su si sale. La condotta e i crediti non entrano nella media.</div></div></div>
+    </div>
+  `;
+}
+
+/* ---------------- Compiti ---------------- */
+
+function htmlCompiti() {
+  const tab = state.homeworkTab || 'materia';
+  const compiti = (DATA.compiti || []).slice().sort((a, b) => a.consegna.localeCompare(b.consegna));
+  const diario = (DATA.diario || []).slice();
+
+  if (tab === 'diario') {
+    const giorni = new Map();
+    diario.forEach((d) => { if (!giorni.has(d.data)) giorni.set(d.data, []); giorni.get(d.data).push(d); });
+    return `
+      ${sheetHead('Compiti')}
+      <div class="sheet-body">
+        <div class="sheet-title">Compiti</div>
+        <div class="sheet-sub">Lezioni, attività e compiti assegnati.</div>
+        <div class="segmented" style="margin-bottom:16px">
+          <button data-act="homework-tab" data-v="materia">Per materia</button>
+          <button class="on" data-act="homework-tab" data-v="diario">Diario</button>
+        </div>
+        ${[...giorni.entries()].map(([data, list]) => `
+          <div class="tl-group" style="margin-top:12px">
+            <div class="tl-day" style="padding-left:2px">${esc(fmtDataLunga(data))}</div>
+            <div class="list-card" style="margin:0">
+              ${list.map((d) => `<div class="row" style="display:block">
+                <div class="title">${esc(d.materia)} · ${esc(d.attivita)}</div>
+                <div class="sub">Compiti: ${esc(d.compiti || 'nessuno')}</div>
+              </div>`).join('')}
+            </div>
+          </div>`).join('')}
+      </div>
+    `;
+  }
+
+  return `
+    ${sheetHead('Compiti')}
+    <div class="sheet-body">
+      <div class="sheet-title">Compiti</div>
+      <div class="sheet-sub">${compiti.length} compiti assegnati · ${compiti.filter((c) => giorniA(c.consegna) <= 2 && giorniA(c.consegna) >= 0).length} in scadenza</div>
+      <div class="segmented" style="margin-bottom:16px">
+        <button class="on" data-act="homework-tab" data-v="materia">Per materia</button>
+        <button data-act="homework-tab" data-v="diario">Diario</button>
+      </div>
+      <div class="list-card" style="margin:0">
+        ${compiti.map((c) => `<div class="row" style="display:block">
+          <div class="rowflex">
+            <div class="title grow">${esc(c.materia)}</div>
+            <span class="pill ${giorniA(c.consegna) <= 1 ? 'on' : ''}">${giorniA(c.consegna) < 0 ? '⚠️ scaduto' : giorniA(c.consegna) === 0 ? 'oggi' : giorniA(c.consegna) === 1 ? 'domani' : 'consegna ' + fmtData(c.consegna)}</span>
+          </div>
+          <div class="sub" style="white-space:normal">${esc(c.testo)}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/* ---------------- Focus ---------------- */
+
+function htmlFocus() {
+  const f = state.focus || (state.focus = { durata: 25, rimanente: 25 * 60, running: false, fatto: false });
+  const min = Math.floor(f.rimanente / 60);
+  const sec = f.rimanente % 60;
+  const pct = 1 - f.rimanente / (f.durata * 60);
+  const R = 112, C = 2 * Math.PI * R;
+  return `
+    ${sheetHead('Focus')}
+    <div class="focus-sheet">
+      <div class="focus-kicker">NOW PLAYING</div>
+      <div class="focus-title">Tempo di studio</div>
+      <div class="focus-sub">Ogni minuto vale 2 XP. Niente distrazioni.</div>
+      <div class="focus-ring">
+        <svg width="250" height="250" viewBox="0 0 250 250">
+          <circle cx="125" cy="125" r="${R}" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="12"/>
+          <circle cx="125" cy="125" r="${R}" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round"
+            stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" id="focus-ring-fill"/>
+        </svg>
+        <div class="focus-time">
+          <b id="focus-clock">${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}</b>
+          <span>${f.fatto ? 'Fatto!' : f.running ? 'In corso…' : 'In pausa'}</span>
+        </div>
+      </div>
+
+      <div class="focus-durations">
+        ${[15, 25, 50].map((m) => `<button class="chip ${f.durata === m ? 'active' : ''}" data-act="focus-durata" data-v="${m}">${m} min</button>`).join('')}
+      </div>
+
+      <div class="rowflex" style="margin-top:18px;gap:10px">
+        <button class="btn" data-act="focus-toggle">${f.running ? 'Pausa' : f.fatto ? 'Ancora' : 'Inizia'}</button>
+        <button class="btn ghost" style="width:auto;padding:13px 18px" data-act="focus-reset">Reset</button>
+      </div>
+
+      <div class="focus-stats">
+        <div><b>${state.progress.focusMinuti || 0}</b><span>MINUTI TOTALI</span></div>
+        <div><b>${state.progress.focusStreak || 0}</b><span>GIORNI DI FILA</span></div>
+        <div><b>${(state.progress.focusMinuti || 0) * 2}</b><span>XP DA FOCUS</span></div>
+      </div>
+    </div>
+  `;
+}
+
+let focusTimer = null;
+
+function avviaFocusTimer() {
+  if (focusTimer) clearInterval(focusTimer);
+  focusTimer = setInterval(() => {
+    const f = state.focus;
+    if (!f || !f.running) return;
+    if (f.rimanente > 0) f.rimanente--;
+    if (f.rimanente <= 0) {
+      f.running = false;
+      f.fatto = true;
+      completaFocus();
+    }
+    aggiornaFocusUI();
+  }, 1000);
+}
+
+function aggiornaFocusUI() {
+  const f = state.focus;
+  if (!f) return;
+  const clock = $('#focus-clock');
+  if (!clock) return;
+  const min = Math.floor(f.rimanente / 60);
+  const sec = f.rimanente % 60;
+  clock.textContent = `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  const R = 112, C = 2 * Math.PI * R;
+  const pct = 1 - f.rimanente / (f.durata * 60);
+  const ring = $('#focus-ring-fill');
+  if (ring) ring.setAttribute('stroke-dashoffset', String(C * (1 - pct)));
+}
+
+function completaFocus() {
+  const f = state.focus;
+  if (!f || f.fatto !== true) return;
+  if (state._focusPremiato) return;
+  state._focusPremiato = true;
+  state.progress.focusMinuti = (state.progress.focusMinuti || 0) + f.durata;
+  const oggi = new Date().toISOString().slice(0, 10);
+  const ieri = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  if (state.progress.ultimoFocus === ieri) state.progress.focusStreak = (state.progress.focusStreak || 0) + 1;
+  else if (state.progress.ultimoFocus !== oggi) state.progress.focusStreak = 1;
+  state.progress.ultimoFocus = oggi;
+  saveState();
+  if (focusTimer) { clearInterval(focusTimer); focusTimer = null; }
+  confetti();
+  toast(`Sessione completata · +${f.durata * 2} XP`);
+  renderOverlay();
+  aggiornaBadgeBuste();
+}
+
+function fermaFocusSeNecessario() {
+  if (state.focus?.running) return; // il timer continua anche fuori dall'overlay
+  if (focusTimer) { clearInterval(focusTimer); focusTimer = null; }
+}
+
+/* ---------------- Presenze ---------------- */
+
+function htmlPresenze() {
+  const filtro = state.presFiltro || 'Tutti';
+  const tutte = DATA.presenze || [];
+  const list = filtro === 'Tutti' ? tutte : tutte.filter((p) => p.tipo === filtro);
+  const stat = {
+    Assenze: tutte.filter((p) => p.tipo === 'Assenza').length,
+    Ritardi: tutte.filter((p) => p.tipo === 'Ritardo').length,
+    Uscite: tutte.filter((p) => p.tipo === 'Uscita').length,
+  };
+  return `
+    ${sheetHead('Presenze')}
+    <div class="sheet-body">
+      <div class="sheet-title">Presenze</div>
+      <div class="sheet-sub">Assenze, ritardi e uscite.</div>
+      <div class="hero-row" style="margin:0 0 14px">
+        ${Object.entries(stat).map(([k, v]) => `<div class="mini"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('')}
+      </div>
+      <div class="chip-scroll" style="padding:0 0 12px">
+        ${['Tutti', 'Assenza', 'Ritardo', 'Uscita'].map((t) => `<button class="chip ${filtro === t ? 'active' : ''}" data-act="pres-filtro" data-v="${t}">${t === 'Tutti' ? 'Tutti' : t + 'e'}</button>`).join('')}
+      </div>
+      <div class="list-card" style="margin:0">
+        ${list.length ? list.map((p) => `<div class="row">
+          <div class="grow">
+            <div class="title">${esc(p.tipo)}</div>
+            <div class="sub">${fmtDataLunga(p.data)}${p.nota ? ' · ' + esc(p.nota) : ''}</div>
+          </div>
+          <span class="pill ${p.giustificata ? '' : 'on'}">${p.giustificata ? 'giustificata' : 'da giustificare'}</span>
+        </div>`).join('') : `<div class="row"><div class="grow"><div class="sub">Nessuna voce.</div></div></div>`}
+      </div>
+    </div>
+  `;
+}
+
+/* ---------------- Eventi ---------------- */
+
+function htmlEventi() {
+  const eventi = (DATA.eventi || []).slice().sort((a, b) => a.data.localeCompare(b.data));
+  const prossimi = eventi.filter((e) => giorniA(e.data) >= 0);
+  const oggi = prossimi.filter((e) => giorniA(e.data) === 0).length;
+  const sette = prossimi.filter((e) => giorniA(e.data) <= 7).length;
+  const compiti = (DATA.compiti || []).filter((c) => giorniA(c.consegna) >= 0).length;
+  const daGiust = (DATA.presenze || []).filter((p) => !p.giustificata).length;
+  const next = prossimi[0];
+  const gruppi = new Map();
+  prossimi.forEach((e) => {
+    const k = giornoRelativo(e.data);
+    if (!gruppi.has(k)) gruppi.set(k, []);
+    gruppi.get(k).push(e);
+  });
+  return `
+    ${sheetHead('Eventi')}
+    <div class="sheet-body">
+      <div class="sheet-title">Eventi</div>
+      <div class="sheet-sub">Il tuo calendario scolastico.</div>
+      <div class="hero-row" style="margin:0 0 14px">
+        <div class="mini"><div class="k">Oggi</div><div class="v">${oggi}</div></div>
+        <div class="mini"><div class="k">7 giorni</div><div class="v">${sette}</div></div>
+        <div class="mini"><div class="k">Compiti</div><div class="v">${compiti}</div></div>
+        <div class="mini"><div class="k">Da giust.</div><div class="v">${daGiust}</div></div>
+      </div>
+      ${next ? `<div class="hero" style="margin:0 0 8px">
+        <div class="eyebrow">PROSSIMO IMPEGNO</div>
+        <div style="font-size:24px;font-weight:800;letter-spacing:-.8px;margin-top:6px">${esc(next.titolo)}</div>
+        <div class="meta" style="margin-top:4px">${esc(next.materia || next.tipo)} · ${esc(giornoRelativo(next.data))} ${fmtData(next.data)}</div>
+      </div>` : ''}
+      ${[...gruppi.entries()].map(([giorno, list]) => `
+        <div class="tl-group" style="margin-top:14px">
+          <div class="tl-day" style="padding-left:2px">${esc(giorno)}</div>
+          <div class="list-card" style="margin:0">
+            ${list.map((e) => `<div class="row">
+              <div class="grow"><div class="title">${esc(e.titolo)}</div><div class="sub">${esc(e.materia || e.tipo)}</div></div>
+              <span class="trail">${esc(e.tipo)}</span>
+            </div>`).join('')}
+          </div>
+        </div>`).join('')}
+      <button class="list-card" style="margin:16px 0 0;display:flex;align-items:center;gap:12px;padding:14px 16px;width:100%;text-align:left" data-act="attendance">
+        <div style="font-size:22px">🕐</div>
+        <div class="grow"><div class="title">Presenze</div><div class="sub">${daGiust ? `${daGiust} voci da giustificare` : 'Tutto in ordine'}</div></div>
+        ${icona('chev')}
+      </button>
+    </div>
+  `;
+}
+
+/* ---------------- Bacheca ---------------- */
+
+function htmlBacheca() {
+  const list = (DATA.bacheca || []).slice().sort((a, b) => b.data.localeCompare(a.data));
+  const letta = (b) => !!(b.letta || state.letti?.[b.id]);
+  const nonLette = list.filter((b) => !letta(b)).length;
+  return `
+    ${sheetHead('Bacheca')}
+    <div class="sheet-body">
+      <div class="sheet-title">Bacheca</div>
+      <div class="sheet-sub">Comunicazioni e circolari.</div>
+      ${nonLette ? `<div class="demo-banner" style="margin:0 0 14px">${nonLette} comunicazion${nonLette === 1 ? 'e' : 'i'} da leggere</div>` : ''}
+      <div class="stack">
+        ${list.map((b) => `
+          <div class="settings-group" style="margin:0">
+            <div class="box" style="padding:16px">
+              <div class="rowflex">
+                <div class="grow">
+                  <div class="title" style="font-size:14px">${esc(b.autore || 'Scuola')}</div>
+                  <div class="sub">${fmtData(b.data)} · ${esc(b.categoria)}</div>
+                </div>
+                ${!letta(b) ? '<span class="pill on">da leggere</span>' : '<span class="pill">letta</span>'}
+              </div>
+              <div style="font-size:13.5px;line-height:1.5;color:var(--text-2);margin-top:10px;white-space:normal">${esc(b.messaggio)}</div>
+              ${!letta(b) ? `<button class="btn ghost" style="margin-top:12px;padding:9px" data-act="bacheca-letta" data-id="${esc(b.id)}">Segna come letta</button>` : ''}
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/* ---------------- Dettaglio materia ---------------- */
+
+function htmlMateria(pk) {
+  const m = (DATA.materie || []).find((x) => x.pk === pk);
+  if (!m) return sheetHead('Materia');
+  const voti = (DATA.voti || []).filter((v) => materiaDi(v).pk === pk);
+  const media = calcolaMedia(voti, state.settings.mediaDelleMedie, null);
+  const insuff = voti.filter((v) => !v.faMenoMedia && Number(v.numero) < 6).length;
+  const ecc = voti.filter((v) => Number(v.numero) >= 9).length;
+  const R = 34, C = 2 * Math.PI * R;
+  const pct = media == null ? 0 : clamp(media / 10, 0, 1);
+  return `
+    ${sheetHead(m.nome)}
+    <div class="sheet-body">
+      <div class="hero" style="margin:0 0 18px;background:${gradienteMateria(m)};min-height:170px;display:flex;align-items:flex-end">
+        <div>
+          <div class="eyebrow" style="color:rgba(255,255,255,.7)">${voti.length} VOTI · ${m.faMedia === false ? 'NON IN MEDIA' : 'IN MEDIA'}</div>
+          <div style="font-size:30px;font-weight:800;letter-spacing:-1px;color:#fff;margin-top:4px">${esc(m.nome)}</div>
+          <div style="color:rgba(255,255,255,.75);font-size:13px;margin-top:2px">media ${fmt(media)}</div>
+        </div>
+        <div style="flex:1"></div>
+        <svg width="86" height="86" viewBox="0 0 86 86">
+          <circle cx="43" cy="43" r="${R}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="7"/>
+          <circle cx="43" cy="43" r="${R}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"
+            stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 43 43)"/>
+          <text x="43" y="49" text-anchor="middle" fill="#fff" font-size="19" font-weight="800">${media == null ? '—' : fmt(media)}</text>
+        </svg>
+      </div>
+      <div class="list-card" style="margin:0">
+        ${voti.slice().sort((a, b) => (b.data || '').localeCompare(a.data || '')).map((v) => `<div class="row" data-act="reveal" data-key="${esc(chiaveCarta(v))}">
+          ${votoBadge(v)}
+          <div class="grow">
+            <div class="title">${esc(v.prova)}${v.argomento ? ' · ' + esc(v.argomento) : ''}</div>
+            <div class="sub">${fmtData(v.data)} · ${esc(v.tipo)}${v.commento ? ' · ' + esc(v.commento) : ''}</div>
+          </div>
+        </div>`).join('')}
+      </div>
+      <div class="center muted tiny" style="margin-top:14px">${insuff} insufficienze · ${ecc} eccellenze</div>
+    </div>
+  `;
+}
+
+/* ---------------- Buste / reveal ---------------- */
+
+function preparaReveal(chiavi, modalita, stage = 'pack') {
+  state.revealQueue = chiavi.slice();
+  state.revealIndex = 0;
+  state.revealFlipped = false;
+  state.revealStage = stage;
+  state.revealGains = [];
+  state.revealModo = modalita || 'pack';
+  state.revealLivelloPrima = livello();
+  state.revealEraAperta = {};
+  tutteCarte().forEach((c) => { if (state.progress.aperte[c.chiave]) state.revealEraAperta[c.chiave] = true; });
+  renderReveal();
+  $('#reveal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function apriPacchetto(indice = 0) {
+  const buste = busteDisponibili();
+  if (!buste.length) { toast('Nessuna carta da aprire'); return; }
+  const b = buste[indice] || buste[0];
+  preparaReveal(b.chiavi, 'pack', 'pack');
+}
+
+function apriCarta(key) {
+  const carta = tutteCarte().find((c) => c.chiave === key);
+  if (!carta) return;
+  preparaReveal([key], 'single', 'cards');
+  // Se la carta è già in raccolta la mostriamo subito
+  state.revealFlipped = !!state.progress.aperte[key];
+  renderReveal();
+}
+
+function apriTutte() {
+  const chiuse = carteChiuse();
+  if (!chiuse.length) { toast('Nessuna carta da aprire'); return; }
+  preparaReveal(chiuse.map((c) => c.chiave), 'all', 'pack');
+}
+
+function apriBustaGiornaliera() {
+  const oggi = oggiISO();
+  if (state.progress.bustaGiorno === oggi) { toast('Busta di oggi già aperta'); return; }
+  const ieri = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  state.progress.streakBuste = state.progress.ultimoGiornoBusta === ieri
+    ? (state.progress.streakBuste || 0) + 1
+    : 1;
+  state.progress.ultimoGiornoBusta = oggi;
+  state.progress.bustaGiorno = oggi;
+
+  const chiuse = carteChiuse();
+  if (!chiuse.length) {
+    state.progress.xpExtra = (state.progress.xpExtra || 0) + 40;
+    saveState();
+    toast('Nessuna carta nuova · +40 XP');
+    renderScreens();
+    aggiornaBadgeBuste();
+    return;
+  }
+  saveState();
+  preparaReveal([chiuse[0].chiave], 'daily', 'pack');
+}
+
+function renderReveal() {
+  const box = $('#reveal-card');
+  if (!box) return;
+  const stage = state.revealStage || 'cards';
+  if (stage === 'summary') { box.innerHTML = htmlRiepilogo(); return; }
+  if (stage === 'pack') { box.innerHTML = htmlBustaChiusa(); return; }
+
+  const key = state.revealQueue?.[state.revealIndex];
+  const carta = tutteCarte().find((c) => c.chiave === key);
+  if (!carta) { chiudiReveal(); return; }
+  box.innerHTML = state.revealFlipped ? htmlCartaRivelata(carta) : htmlCartaCoperta(carta);
+}
+
+function htmlBustaChiusa() {
+  const n = state.revealQueue?.length || 1;
+  const raritaMax = (state.revealQueue || [])
+    .map((k) => tutteCarte().find((c) => c.chiave === k)?.rarita)
+    .filter(Boolean)
+    .reduce((best, r) => (!best || (ORDINE_RARITA[r.classe] || 0) > (ORDINE_RARITA[best.classe] || 0) ? r : best), null);
+  const colore = raritaMax?.colore || 'var(--accent)';
+  return `
+    <div class="rev-kicker">${state.revealModo === 'daily' ? 'BUSTA DEL GIORNO' : 'NUOVO PACCHETTO'}</div>
+    <div class="rev-title">${n === 1 ? 'Una carta ti aspetta' : `${n} carte dentro`}</div>
+    <div class="rev-stage">
+      <div class="rev-aura" style="--rar:${colore}"></div>
+      <button class="rev-booster" data-act="reveal-tear" style="--rar:${colore}">
+        <span class="rev-booster-glow"></span>
+        <span class="rev-booster-art">🎴</span>
+        <span class="rev-booster-count">${n}</span>
+      </button>
+    </div>
+    <div class="rev-hint">Tocca per scartare</div>
+    <div class="rev-actions">
+      <button class="btn" data-act="reveal-tear">Scarta</button>
+      <button class="btn ghost" data-act="reveal-close">Più tardi</button>
+    </div>
+  `;
+}
+
+function htmlCartaCoperta(carta) {
+  const i = state.revealIndex, n = state.revealQueue.length;
+  return `
+    ${puntiReveal()}
+    <div class="rev-kicker">CARTA ${i + 1} DI ${n}</div>
+    <div class="rev-stage">
+      <button class="rev-back" data-act="reveal-flip" style="--rar:${carta.rarita.colore}">
+        <span class="rev-back-pattern"></span>
+        <span class="rev-back-logo">glass<span>UP</span></span>
+      </button>
+    </div>
+    <div class="rev-hint">Tocca per girare la carta</div>
+    <div class="rev-actions">
+      <button class="btn" data-act="reveal-flip">Gira la carta</button>
+      <button class="btn ghost" data-act="reveal-skip">Apri tutte</button>
+    </div>
+  `;
+}
+
+function htmlCartaRivelata(carta) {
+  const i = state.revealIndex, n = state.revealQueue.length;
+  const aperta = !!state.revealEraAperta?.[carta.chiave];
+  const m = materiaDi(carta);
+  const ultima = i + 1 >= n;
+  return `
+    ${puntiReveal()}
+    <div class="rev-kicker">${aperta ? 'GIÀ IN RACCOLTA' : `CARTA ${i + 1} DI ${n}`}</div>
+    <div class="rev-stage">
+      <div class="rev-flip-in" style="--rar:${carta.rarita.colore}">
+        <div class="glow-card holo" style="--rar:${carta.rarita.colore};background:${gradienteMateria(m)};border-color:${carta.rarita.colore}">
+          <span class="holo-sheen"></span>
+          <span class="gc-voto">${esc(votoVisibile(carta))}</span>
+          <span class="gc-mat">${esc(m.nome)}</span>
+          <span class="gc-rar" style="color:${carta.rarita.colore}">${carta.rarita.emoji} ${carta.rarita.nome}</span>
+        </div>
+      </div>
+      ${(ORDINE_RARITA[carta.rarita.classe] || 0) >= 4 ? `<div class="rev-rays" style="--rar:${carta.rarita.colore}" aria-hidden="true"></div>` : ''}
+    </div>
+    <span class="rarity-chip" style="background:${carta.rarita.colore}22;color:${carta.rarita.colore}">
+      ${carta.rarita.emoji} ${carta.rarita.nome.toUpperCase()} ${aperta ? '' : `· +${carta.rarita.xp} XP`}
+    </span>
+    <div class="rev-materia">${esc(carta.desMateria)}</div>
+    <div class="rev-prova">${esc(carta.prova)} · ${fmtData(carta.data)} ${carta.docente ? '· ' + esc(carta.docente) : ''}</div>
+    ${carta.commento ? `<div class="rev-comment">${esc(carta.commento)}</div>` : ''}
+    <div class="rev-actions">
+      ${ultima
+        ? `<button class="btn" data-act="reveal-summary">${n > 1 ? 'Riepilogo' : 'Fine'}</button>`
+        : `<button class="btn" data-act="reveal-next">Prossima carta</button>`}
+      <button class="btn ghost" data-act="${ultima ? 'reveal-close' : 'reveal-skip'}">${ultima ? 'Chiudi' : 'Apri tutte'}</button>
+    </div>
+  `;
+}
+
+function puntiReveal() {
+  const n = state.revealQueue?.length || 0;
+  if (n <= 1) return '';
+  return `<div class="rev-dots">${Array.from({ length: n }, (_, k) => {
+    const kk = state.revealQueue[k];
+    const fatta = k < state.revealIndex || (k === state.revealIndex && state.revealFlipped);
+    const attiva = k === state.revealIndex;
+    const rar = tutteCarte().find((c) => c.chiave === kk)?.rarita;
+    return `<i class="${fatta ? 'done' : ''} ${attiva ? 'on' : ''}" style="--rar:${rar?.colore || 'var(--accent)'}"></i>`;
+  }).join('')}</div>`;
+}
+
+function htmlRiepilogo() {
+  const gains = state.revealGains || [];
+  const xp = gains.reduce((s, g) => s + g.xp, 0);
+  const lvPrima = state.revealLivelloPrima || 1;
+  const lvDopo = livello();
+  const salito = lvDopo > lvPrima;
+  const rimaste = carteChiuse().length;
+  return `
+    <div class="rev-kicker">PACCHETTO APERTO</div>
+    <div class="rev-title">${gains.length ? `+${xp} XP` : 'Nessuna novità'}</div>
+    ${salito ? `<div class="levelup">⬆️ Livello ${lvDopo} · ${titoloLivello(lvDopo)}</div>` : ''}
+    <div class="summary-list">
+      ${gains.map((g) => {
+        const c = tutteCarte().find((x) => x.chiave === g.chiave);
+        return c ? `<div class="summary-row">
+          <span class="sr-dot" style="background:${c.rarita.colore}"></span>
+          <span class="grow">${esc(c.desMateria)} <b style="color:${c.rarita.colore}">${esc(votoVisibile(c))}</b></span>
+          <span class="sr-xp">+${g.xp}</span>
+        </div>` : '';
+      }).join('')}
+    </div>
+    <div class="rev-actions">
+      ${rimaste ? `<button class="btn" data-act="open-next-pack">Apri un altro pacchetto</button>` : ''}
+      <button class="btn ${rimaste ? 'ghost' : ''}" data-act="reveal-close">Torna alla raccolta</button>
+    </div>
+  `;
+}
+
+function rivelaCarta() {
+  const key = state.revealQueue?.[state.revealIndex];
+  if (!key) return;
+  const carta = tutteCarte().find((c) => c.chiave === key);
+  if (!carta) return;
+  const eraAperta = !!state.progress.aperte[key];
+  if (!eraAperta) {
+    state.progress.aperte[key] = true;
+    state.progress.carteTotali = (state.progress.carteTotali || 0) + 1;
+    if ((ORDINE_RARITA[carta.rarita.classe] || 0) >= 3) state.progress.pity = 0;
+    else state.progress.pity = (state.progress.pity || 0) + 1;
+    state.revealGains.push({ chiave: key, xp: carta.rarita.xp });
+    saveState();
+  }
+  state.revealFlipped = true;
+  renderReveal();
+  fxRarita(carta.rarita);
+  haptic();
+  renderScreens();
+  aggiornaBadgeBuste();
+}
+
+function fxRarita(rarita) {
+  const ordine = ORDINE_RARITA[rarita.classe] || 1;
+  if (ordine >= 4) {
+    confetti();
+    if (navigator.vibrate && state.settings.aptica) navigator.vibrate([12, 60, 12, 60, 20]);
+  } else if (ordine === 3) {
+    if (navigator.vibrate && state.settings.aptica) navigator.vibrate([10, 40, 10]);
+  }
+}
+
+function prossimaCarta() {
+  state.revealIndex++;
+  state.revealFlipped = false;
+  const key = state.revealQueue?.[state.revealIndex];
+  if (key && state.progress.aperte[key] && state.revealModo !== 'single') state.revealFlipped = true;
+  renderReveal();
+}
+
+function apriTutteRimanenti() {
+  let guardia = 0;
+  while (state.revealIndex < state.revealQueue.length && guardia++ < 200) {
+    const key = state.revealQueue[state.revealIndex];
+    if (key && !state.progress.aperte[key]) {
+      const carta = tutteCarte().find((c) => c.chiave === key);
+      if (carta) {
+        state.progress.aperte[key] = true;
+        state.progress.carteTotali = (state.progress.carteTotali || 0) + 1;
+        state.revealGains.push({ chiave: key, xp: carta.rarita.xp });
+      }
+    }
+    state.revealIndex++;
+  }
+  saveState();
+  state.revealStage = 'summary';
+  renderReveal();
+  confetti();
+  renderScreens();
+  aggiornaBadgeBuste();
+}
+
+function mostraRiepilogo() {
+  state.revealStage = 'summary';
+  renderReveal();
+}
+
+function chiudiReveal() {
+  $('#reveal')?.classList.remove('open');
+  state.revealQueue = null;
+  state.revealIndex = 0;
+  state.revealFlipped = false;
+  state.revealStage = 'cards';
+  state.revealGains = [];
+  document.body.style.overflow = '';
+  renderScreens();
+  aggiornaBadgeBuste();
+}
+
+/* ---------------- Collega il registro ---------------- */
+
+function codiceBookmarklet() {
+  const c = [
+    "(function(){",
+    "var out={app:'glassUP',versione:'web-link',voti:[],materie:[]};var mats={};",
+    "function T(e){return((e&&(e.innerText||e.textContent))||'').trim();}",
+    "function iso(s){var m=(s||'').match(/(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{2,4})/);if(!m)return new Date().toISOString().slice(0,10);var y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);}",
+    "var tb=document.querySelectorAll('table');",
+    "for(var ti=0;ti<tb.length;ti++){var rows=tb[ti].rows;if(!rows||rows.length<2)continue;",
+    "var cols=[];for(var c=0;c<rows[0].cells.length;c++)cols.push(T(rows[0].cells[c]).toLowerCase());",
+    "function f(re){for(var i=0;i<cols.length;i++){if(re.test(cols[i]))return i;}return -1;}",
+    "var iM=f(/materia|disciplina/),iV=f(/voto|valutazione|esito/),iD=f(/data/),iP=f(/descrizione|prova|argomento|tipologia|attivit/),iT=f(/tipo/);",
+    "if(iV<0)continue;",
+    "for(var r=1;r<rows.length;r++){var cs=rows[r].cells;if(!cs||cs.length<=iV)continue;",
+    "var raw=T(cs[iV]).replace(',','.');var num=parseFloat(raw.replace(/[^\\d.]/g,''));",
+    "if(isNaN(num)||num<1||num>10)continue;var mat=iM>=0?T(cs[iM]):'';",
+    "out.voti.push({desMateria:mat,numero:num,prova:iP>=0?T(cs[iP]):'Voto',tipo:iT>=0?T(cs[iT]):'',data:iso(iD>=0?T(cs[iD]):''),faMenoMedia:false});",
+    "if(mat&&!mats[mat])mats[mat]=1;}}",
+    "if(!out.voti.length){alert('Qui non ci sono voti. Apri la sezione Voti del registro e tocca di nuovo il segnalibro.');return;}",
+    "out.materie=Object.keys(mats).map(function(n){return{pk:n,nome:n,faMedia:true};});",
+    "var mv=document.body.innerText.match(/media[^\\d]{0,25}(\\d{1,2}[.,]\\d{1,2})/i);if(mv)out.mediaGenerale=parseFloat(mv[1].replace(',','.'));",
+    "var s=JSON.stringify(out);",
+    "function ok(){alert('Fatto: '+out.voti.length+' voti copiati. Ora apri glassUP e incolla in Collega il registro.');}",
+    "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).then(ok,function(){prompt('Copia questi dati:',s);});}else{prompt('Copia questi dati:',s);}",
+    "})();",
+  ].join('');
+  return 'javascript:' + c;
+}
+
+function htmlCollega() {
+  const code = codiceBookmarklet();
+  return `
+    ${sheetHead('Collega il registro')}
+    <div class="sheet-body">
+      <div class="sheet-title">I tuoi voti veri, anche da iPhone</div>
+      <div class="sheet-sub">Il login diretto ad Argo da Safari è bloccato dalle regole del browser (servirebbe una WebView). Questa è la via sicura: accedi tu al sito ufficiale, un segnalibro legge i voti dalla pagina e li copia per glassUP. Nessuna credenziale passa da noi.</div>
+
+      <div class="step-card">
+        <div class="step-n">1</div>
+        <div class="step-body">
+          <div class="t">Apri il registro ufficiale</div>
+          <div class="d">Accedi con le credenziali della scuola e vai nella sezione <b>Voti</b>.</div>
+          <a class="btn ghost small" style="margin-top:10px" href="https://portaleargo.it/famiglia/" target="_blank" rel="noopener">Apri portaleargo.it</a>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-n">2</div>
+        <div class="step-body">
+          <div class="t">Installa il segnalibro magico</div>
+          <div class="d">Copia il codice qui sotto e crea un segnalibro con quel codice al posto dell'indirizzo. Su iPhone: <b>Condividi → Aggiungi segnalibro</b>, poi <b>Modifica</b> e incolla il codice. Su computer: trascinalo nella barra dei preferiti.</div>
+          <div class="code-box"><textarea id="bookmarklet-code" readonly>${esc(code)}</textarea></div>
+          <button class="btn small" style="margin-top:10px" data-act="copy-bookmarklet">Copia il codice</button>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-n">3</div>
+        <div class="step-body">
+          <div class="t">Torna sul registro e tocca il segnalibro</div>
+          <div class="d">Con la pagina dei voti aperta, tocca il segnalibro: i voti vengono copiati negli appunti.</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-n">4</div>
+        <div class="step-body">
+          <div class="t">Incolla qui</div>
+          <div class="d">Torna su glassUP, incolla nel riquadro e importa.</div>
+          <textarea class="text-input" id="incolla-dati" rows="5" placeholder='Incolla qui il testo copiato (inizia con {"app":"glassUP"…)'></textarea>
+          <div class="rowflex" style="margin-top:10px">
+            <button class="btn small" data-act="import-paste">Importa</button>
+            <button class="btn ghost small" data-act="import">Da file JSON</button>
+          </div>
+        </div>
+      </div>
+
+      ${esisteImport() ? `<div class="demo-banner" style="margin-top:14px">Stai già usando dati importati. Importare di nuovo sostituisce voti e progressi delle carte.</div>` : ''}
+    </div>
+  `;
+}
+
+function importaIncollato() {
+  const area = $('#incolla-dati');
+  const testo = (area?.value || '').trim();
+  if (!testo) { toast('Incolla prima i dati'); return; }
+  try {
+    const obj = JSON.parse(testo);
+    if (!obj || !Array.isArray(obj.voti) || !obj.voti.length) throw new Error('no-voti');
+    DATA = normalizzaImport(obj);
+    saveImported();
+    state.progress.aperte = {};
+    state.progress.focusMinuti = 0;
+    state.progress.focusStreak = 0;
+    state.progress.bustaGiorno = '';
+    state.progress.streakBuste = 0;
+    saveState();
+    toast('Importati ' + DATA.voti.length + ' voti');
+    closeOverlay();
+    mostraTab(1);
+  } catch {
+    toast('Dati non riconosciuti');
+  }
+}
+
+/* ---------------- Import / export ---------------- */
+
+function esisteImport() {
+  try { return !!localStorage.getItem('glassup-web-data'); } catch { return false; }
+}
+
+function esportaDati() {
+  const blob = new Blob([JSON.stringify({ app: 'glassUP', versione: '1.6', esportato: new Date().toISOString(), ...DATA }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'glassUP-dati.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Dati esportati');
+}
+
+function normalizzaImport(obj) {
+  const col = ['#FA2D48', '#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#22D3EE'];
+  const materie = (obj.materie || obj.listaMaterie || []).map((m, i) => ({
+    pk: m.pk || m.pkMateria || `m${i + 1}`,
+    nome: m.nome || m.materia || `Materia ${i + 1}`,
+    faMedia: m.faMedia !== false,
+    colore: [col[i % col.length], '#1C1C22'],
+  }));
+  const voti = (obj.voti || []).map((v, i) => ({
+    id: `i${i}`,
+    pkMateria: v.pkMateria || (materie.find((m) => m.nome === (v.desMateria || v.materia))?.pk) || '',
+    desMateria: v.desMateria || v.materia || 'Materia',
+    numero: Number(v.numero ?? v.voto ?? v.valore),
+    prova: v.prova || v.tipoProva || 'Prova',
+    argomento: v.argomento || v.descrizione || '',
+    tipo: v.tipo || '',
+    data: (v.data || v.datEvento || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
+    docente: v.docente || '',
+    commento: v.commento || '',
+    faMenoMedia: !!v.faMenoMedia,
+    periodo: v.periodo || '1Q',
+  })).filter((v) => !isNaN(v.numero));
+  const data = {
+    ...DEMO,
+    nome: obj.nome || obj.studente || DEMO.nome,
+    scuola: obj.scuola || DEMO.scuola,
+    mediaGenerale: obj.mediaGenerale ?? obj.mediaVera ?? DEMO.mediaGenerale,
+    materie: materie.length ? materie : DEMO.materie,
+    voti: voti.length ? voti : DEMO.voti,
+    compiti: obj.compiti || DEMO.compiti,
+    presenze: obj.presenze || obj.assenze || DEMO.presenze,
+    eventi: obj.eventi || DEMO.eventi,
+    note: obj.note || DEMO.note,
+    bacheca: obj.bacheca || DEMO.bacheca,
+    pagamenti: obj.pagamenti || DEMO.pagamenti,
+    promemoria: obj.promemoria || DEMO.promemoria,
+    diario: obj.diario || obj.registro || DEMO.diario,
+  };
+  return data;
+}
+
+function importaFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(String(reader.result));
+      DATA = normalizzaImport(obj);
+      saveImported();
+      state.progress.aperte = {};
+      state.progress.focusMinuti = 0;
+      state.progress.focusStreak = 0;
+      saveState();
+      toast('Dati importati · ' + DATA.voti.length + ' voti');
+      closeOverlay();
+    } catch (e) {
+      toast('File non valido');
+    }
+  };
+  reader.readAsText(file);
+}

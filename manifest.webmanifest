@@ -1,0 +1,23 @@
+{
+  "name": "glassUP — DiDiUP non ufficiale",
+  "short_name": "glassUP",
+  "description": "Il tuo registro scolastico con un'interfaccia da Apple Music. Progetto non ufficiale.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "lang": "it",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Voti", "url": "./#voti", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Buste", "url": "./#buste", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
