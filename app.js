@@ -735,6 +735,37 @@
         break;
       case 'homework': openOverlay('homework'); break;
       case 'attendance': openOverlay('attendance'); break;
+      case 'dati':
+        state.datiTab = el.dataset.v || state.datiTab || 'profilo';
+        openOverlay('dati');
+        break;
+      case 'dati-tab':
+        state.datiTab = el.dataset.v;
+        renderOverlay();
+        break;
+      case 'dati-add-presenza': aggiungiPresenzaManuale(); break;
+      case 'dati-add-voto': aggiungiVotoManuale(); break;
+      case 'dati-add-compito': aggiungiCompitoManuale(); break;
+      case 'dati-add-evento': aggiungiEventoManuale(); break;
+      case 'dato-giust': toggleGiustificataDato(el.dataset.id); break;
+      case 'dato-del': {
+        const nomi = { voti: 'questo voto', presenze: 'questa presenza', compiti: 'questo compito', eventi: 'questo evento' };
+        if (!confirm(`Eliminare ${nomi[el.dataset.lista] || 'questa voce'}?`)) break;
+        if (eliminaDatoManuale(el.dataset.lista, el.dataset.id)) {
+          renderOverlay();
+          renderScreens(true);
+          aggiornaBadgeBuste();
+          toast('Voce eliminata');
+        }
+        break;
+      }
+      case 'dati-media':
+        state.settings.mediaDelleMedie = el.dataset.v === '1';
+        saveState();
+        renderOverlay();
+        refreshUI();
+        toast(state.settings.mediaDelleMedie ? 'Media ufficiale DiDiUP' : 'Media calcolata dai tuoi voti');
+        break;
       case 'events': openOverlay('events'); break;
       case 'board': openOverlay('board'); break;
       case 'focus': openOverlay('focus'); break;
@@ -958,6 +989,12 @@
       if (field === 'nome') {
         state.settings.nome = inp.value;
         saveState();
+      } else if (['dati-nome', 'dati-scuola', 'dati-classe'].includes(field)) {
+        const chiave = field === 'dati-nome' ? 'nome' : field === 'dati-scuola' ? 'scuola' : 'classe';
+        DATA[chiave] = inp.value;
+        salvaDatiManualiDebounced();
+        const titolo = document.querySelector('#overlay .list-card .row .title');
+        if (chiave === 'nome' && titolo) titolo.textContent = inp.value.trim() || 'Il tuo nome';
       } else if (field === 'font') {
         state.settings.fontScale = Number(inp.value);
         applicaFont();

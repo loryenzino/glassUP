@@ -16,6 +16,7 @@ Il registro DiDiUP/Argo con un'altra faccia: media sempre in vista, voti come ca
 - **Studio** — timer di concentrazione con mini-player, musica Lo-Fi sintetizzata offline, planner con calendario, appunti locali, obiettivi, lavagna con export PNG, libri digitali, assistente AI BYOK (Gemini) e reward system.
 - **Cerca** — ricerca in voti, materie, compiti, docenti, bacheca.
 - **Extra** — calcolatrice, sufficienza, pagella, focus con XP, presenze, eventi, bacheca, dettaglio materia, **GlassUP Wrapped**.
+- **I miei dati** — inserimento manuale di nome, scuola, classe, voti, presenze (assenze, ritardi, uscite), compiti ed eventi, con modifica ed eliminazione. Tutto resta in `localStorage` e non richiede account Argo.
 - **Personalizza** — design system **Liquid Glass** o **Material 3**, vetro (blur, opacità, riflessi, raggio), densità, icone, etichette, tema chiaro/scuro/AMOLED, accento, sfondo, icona app, prestazioni automatiche; privacy (nascondi voti/media, media finta), media DiDiUP o tutti i voti.
 
 ## Taskbar Liquid Glass
@@ -36,6 +37,7 @@ Il sito supporta **due modalità**:
 
 1. **Login diretto (Codice scuola + Utente + Password, consigliato su iPhone)** — identico all'app Android, tramite il Cloudflare Worker gratuito in [`worker/worker.js`](./worker/worker.js) (stateless: aggira i blocchi CORS del browser e il redirect `it.argosoft.didup.famiglia.new://`, senza salvare password). Vedi [`worker/README.md`](./worker/README.md) per il deploy in 2 minuti.
 2. **SPID/CIE o import manuale** — tramite **Segnalibro magico** da Safari su `portaleargo.it/famiglia` oppure **File JSON** esportato dall'app Android.
+3. **Inserimento a mano** — da *Scopri → I miei dati* (o da *Personalizza → Account*) puoi aggiungere profilo, voti, presenze, compiti ed eventi senza collegare nulla; utile per provare l'app o per correggere singole voci.
 
 ## PWA
 

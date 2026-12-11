@@ -40,6 +40,7 @@ function renderOverlay() {
   else if (k === 'homework') el.innerHTML = htmlCompiti();
   else if (k === 'focus') el.innerHTML = htmlFocus();
   else if (k === 'attendance') el.innerHTML = htmlPresenze();
+  else if (k === 'dati') el.innerHTML = htmlDati();
   else if (k === 'events') el.innerHTML = htmlEventi();
   else if (k === 'board') el.innerHTML = htmlBacheca();
   else if (k === 'subject') el.innerHTML = htmlMateria(state.overlayParam);
@@ -195,8 +196,8 @@ function htmlImpostazioni() {
         <div class="box">
           <div class="settings-row">
             <div class="grow">
-              <div class="t">${esc(DATA.nome)}</div>
-              <div class="d">${esc(DATA.scuola)} · ${esc(DATA.utente)}${esisteImport() ? ' · dati importati' : ' · dati demo'}</div>
+              <div class="t">${esc(DATA.nome)}${DATA.classe ? ' · ' + esc(DATA.classe) : ''}</div>
+              <div class="d">${esc(DATA.scuola)} · ${esc(DATA.utente)}${esisteImport() ? ' · dati personali' : ' · dati demo'}</div>
             </div>
           </div>
           ${profili.length > 1 ? `<div class="settings-row">
@@ -213,7 +214,8 @@ function htmlImpostazioni() {
             <div class="t" style="margin-bottom:4px">Dati reali</div>
             <div class="d" style="margin-bottom:10px">Accedi direttamente ad Argo con codice scuola, utente e password, oppure importa da segnalibro / file JSON.</div>
             <div class="rowflex" style="flex-wrap:wrap">
-              <button class="btn small" data-act="collega">${loadArgoSession()?.refreshToken ? 'Aggiorna / Account' : 'Accedi ad Argo'}</button>
+              <button class="btn small" data-act="dati" data-v="profilo">Modifica dati a mano</button>
+              <button class="btn small ghost" data-act="collega">${loadArgoSession()?.refreshToken ? 'Aggiorna / Account' : 'Accedi ad Argo'}</button>
               <button class="btn small ghost" data-act="import">Importa JSON</button>
               <button class="btn small ghost" data-act="export">Esporta</button>
               <button class="btn small ghost" data-act="reset-data" style="color:#FF6B6B">Reset demo</button>
@@ -275,7 +277,7 @@ function htmlImpostazioni() {
         <div class="label">Informazioni</div>
         <div class="box">
           <div class="settings-row" style="display:block">
-            <div class="t">glassUP 2.0 · web</div>
+            <div class="t">glassUP 2.1 · web</div>
             <div class="d">Dati aggiornati: ${dataAgg} · ${(DATA.voti || []).length} voti</div>
           </div>
           <div class="settings-row" style="display:block">
@@ -328,7 +330,7 @@ function htmlWrapped() {
         <div><b>${w.punti}</b><span>punti</span></div>
         <div><b>${w.streak}🔥</b><span>serie</span></div>
       </div>
-      <div class="wr-foot">Livello ${w.livello} · glassUP 2.0</div>
+      <div class="wr-foot">Livello ${w.livello} · glassUP 2.1</div>
       <div class="rowflex" style="margin-top:16px">
         <button class="btn" data-act="wrapped-save">Salva immagine</button>
         <button class="btn ghost" data-act="close-overlay">Chiudi</button>
@@ -603,6 +605,7 @@ function htmlCompiti() {
         <button class="on" data-act="homework-tab" data-v="materia">Per materia</button>
         <button data-act="homework-tab" data-v="diario">Diario</button>
       </div>
+      <button class="btn small ghost" data-act="dati" data-v="compiti" style="margin:0 0 12px">+ Aggiungi compito</button>
       <div class="list-card" style="margin:0">
         ${compiti.map((c) => `<div class="row" style="display:block">
           <div class="rowflex">
@@ -726,6 +729,301 @@ function fermaFocusSeNecessario() {
   if (focusTimer) { clearInterval(focusTimer); focusTimer = null; }
 }
 
+/* ---------------- I miei dati (inserimento manuale) ---------------- */
+
+const DATI_TABS = [
+  ['profilo', 'Profilo'],
+  ['presenze', 'Presenze'],
+  ['voti', 'Voti'],
+  ['compiti', 'Compiti'],
+  ['eventi', 'Eventi'],
+];
+
+function iconaEliminaDato(lista, id) {
+  return `<button class="icon-btn tiny" data-act="dato-del" data-lista="${esc(lista)}" data-id="${esc(id)}" aria-label="Elimina">${icona('close')}</button>`;
+}
+
+function htmlDati() {
+  const tab = state.datiTab || 'profilo';
+  return `
+    ${sheetHead('I tuoi dati')}
+    <div class="sheet-body">
+      <div class="sheet-title">I tuoi dati</div>
+      <div class="sheet-sub">Aggiungi o correggi a mano profilo, voti, presenze (assenze, ritardi, uscite), compiti ed eventi. Tutto resta solo su questo dispositivo.</div>
+      <div class="segmented scroll-x studio-tabs" style="margin:0 0 16px">
+        ${DATI_TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="dati-tab" data-v="${k}">${l}</button>`).join('')}
+      </div>
+      ${tab === 'profilo' ? htmlDatiProfilo()
+        : tab === 'presenze' ? htmlDatiPresenze()
+        : tab === 'voti' ? htmlDatiVoti()
+        : tab === 'compiti' ? htmlDatiCompiti()
+        : htmlDatiEventi()}
+    </div>
+  `;
+}
+
+function htmlDatiProfilo() {
+  return `
+    <div class="form-card" style="margin:0">
+      <label class="field-label" for="dato-nome">Nome e cognome</label>
+      <input class="text-input" id="dato-nome" data-input="dati-nome" maxlength="40" value="${esc(DATA.nome || '')}" placeholder="Il tuo nome" />
+      <label class="field-label" for="dato-scuola" style="margin-top:12px">Scuola</label>
+      <input class="text-input" id="dato-scuola" data-input="dati-scuola" maxlength="60" value="${esc(DATA.scuola || '')}" placeholder="Es. Liceo Scientifico Galileo Galilei" />
+      <label class="field-label" for="dato-classe" style="margin-top:12px">Classe</label>
+      <input class="text-input" id="dato-classe" data-input="dati-classe" maxlength="30" value="${esc(DATA.classe || '')}" placeholder="Es. 4B" />
+      <p class="muted tiny" style="margin:12px 2px 0;line-height:1.5">Questi dati compaiono in home. Il soprannome si imposta in Personalizza → Account.</p>
+    </div>
+    <div class="section-head" style="margin-top:20px"><h2>Anteprima</h2></div>
+    <div class="list-card" style="margin:0">
+      <div class="row">
+        <div class="b-icon" style="width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--accent-soft);font-size:20px">👤</div>
+        <div class="grow">
+          <div class="title">${esc(DATA.nome || 'Il tuo nome')}</div>
+          <div class="sub">${esc([DATA.classe, DATA.scuola].filter(Boolean).join(' · ') || 'Classe e scuola non impostate')}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function htmlDatiPresenze() {
+  const list = (DATA.presenze || []).slice().sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
+  return `
+    <div class="form-card" style="margin:0">
+      <div class="field-label">Nuova voce</div>
+      <div class="rowflex" style="gap:8px;flex-wrap:wrap">
+        <select class="select" id="dato-pres-tipo" style="flex:1;min-width:112px">
+          <option value="Assenza">Assenza</option>
+          <option value="Ritardo">Ritardo</option>
+          <option value="Uscita">Uscita</option>
+        </select>
+        <input class="text-input" type="date" id="dato-pres-data" value="${oggiISO()}" style="flex:1;min-width:130px;width:auto" />
+      </div>
+      <input class="text-input" id="dato-pres-nota" maxlength="80" placeholder="Nota (facoltativa)" style="margin-top:8px" />
+      <label class="check-row" style="margin:11px 0"><input type="checkbox" id="dato-pres-giust" /> Già giustificata</label>
+      <button class="btn small" data-act="dati-add-presenza" style="width:100%">Aggiungi presenza</button>
+    </div>
+    <div class="section-head" style="margin-top:20px"><h2>Registrate</h2><span class="muted tiny">${list.length}</span></div>
+    <div class="list-card" style="margin:0">
+      ${list.length ? list.map((p) => `<div class="row">
+        <div class="grow">
+          <div class="title">${esc(p.tipo)}</div>
+          <div class="sub">${fmtDataLunga(p.data)}${p.nota ? ' · ' + esc(p.nota) : ''}</div>
+        </div>
+        <button class="pill ${p.giustificata ? '' : 'on'}" data-act="dato-giust" data-id="${esc(p.id)}">${p.giustificata ? 'giustificata' : 'da giustificare'}</button>
+        ${iconaEliminaDato('presenze', p.id)}
+      </div>`).join('') : `<div class="row"><div class="grow"><div class="sub">Nessuna voce. Aggiungine una qui sopra.</div></div></div>`}
+    </div>
+  `;
+}
+
+function htmlDatiVoti() {
+  const materie = (DATA.materie || []).slice().sort((a, b) => a.nome.localeCompare(b.nome));
+  const voti = (DATA.voti || []).slice().sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
+  return `
+    ${state.settings.mediaDelleMedie ? `<div class="demo-banner" style="margin:0 0 12px"><span>La media in home usa il valore DiDiUP</span><span class="grow"></span><button data-act="dati-media" data-v="0">Usa i miei voti</button></div>` : ''}
+    <div class="form-card" style="margin:0">
+      <div class="field-label">Nuovo voto</div>
+      <select class="select" id="dato-voto-materia" style="width:100%">
+        ${materie.map((m) => `<option value="${esc(m.pk)}">${esc(m.nome)}</option>`).join('')}
+        <option value="__nuova">+ Nuova materia…</option>
+      </select>
+      <input class="text-input" id="dato-voto-nuova" maxlength="40" placeholder="Nome nuova materia (opzionale)" style="margin-top:8px" />
+      <div class="rowflex" style="margin-top:8px;gap:8px">
+        <input class="text-input" id="dato-voto-numero" type="text" inputmode="decimal" autocomplete="off" placeholder="Voto (es. 8 o 7,5)" style="flex:1;min-width:0;width:auto" />
+        <input class="text-input" id="dato-voto-data" type="date" value="${oggiISO()}" style="flex:1;min-width:0;width:auto" />
+      </div>
+      <input class="text-input" id="dato-voto-prova" maxlength="40" placeholder="Tipo di prova" value="Verifica" style="margin-top:8px" />
+      <label class="check-row" style="margin:11px 0"><input type="checkbox" id="dato-voto-nomedia" /> Non conta nella media</label>
+      <button class="btn small" data-act="dati-add-voto" style="width:100%">Aggiungi voto</button>
+    </div>
+    <div class="section-head" style="margin-top:20px"><h2>Tutti i voti</h2><span class="muted tiny">${voti.length}</span></div>
+    <div class="list-card" style="margin:0">
+      ${voti.length ? voti.map((v) => `<div class="row">
+        ${votoBadge(v)}
+        <div class="grow">
+          <div class="title">${esc(v.desMateria)}</div>
+          <div class="sub">${esc(v.prova || 'Prova')} · ${fmtData(v.data)}${v.faMenoMedia ? ' · no media' : ''}</div>
+        </div>
+        ${iconaEliminaDato('voti', v.id)}
+      </div>`).join('') : `<div class="row"><div class="grow"><div class="sub">Nessun voto. Aggiungine uno qui sopra.</div></div></div>`}
+    </div>
+  `;
+}
+
+function htmlDatiCompiti() {
+  const list = (DATA.compiti || []).slice().sort((a, b) => String(a.consegna || '').localeCompare(String(b.consegna || '')));
+  return `
+    <div class="form-card" style="margin:0">
+      <div class="field-label">Nuovo compito</div>
+      <input class="text-input" id="dato-compito-materia" maxlength="40" placeholder="Materia (es. Matematica)" />
+      <input class="text-input" id="dato-compito-testo" maxlength="120" placeholder="Compito (es. Esercizi pag. 214)" style="margin-top:8px" />
+      <div class="rowflex" style="margin-top:8px;gap:8px">
+        <input class="text-input" id="dato-compito-data" type="date" value="${oggiISO()}" style="flex:1;min-width:0;width:auto" />
+        <button class="btn small" data-act="dati-add-compito">Aggiungi</button>
+      </div>
+    </div>
+    <div class="section-head" style="margin-top:20px"><h2>Assegnati</h2><span class="muted tiny">${list.length}</span></div>
+    <div class="list-card" style="margin:0">
+      ${list.length ? list.map((c) => `<div class="row">
+        <div class="grow">
+          <div class="title">${esc(c.materia || 'Compito')}</div>
+          <div class="sub">${esc(c.testo || '')} · ${fmtData(c.consegna)}</div>
+        </div>
+        ${iconaEliminaDato('compiti', c.id)}
+      </div>`).join('') : `<div class="row"><div class="grow"><div class="sub">Nessun compito. Aggiungine uno qui sopra.</div></div></div>`}
+    </div>
+  `;
+}
+
+function htmlDatiEventi() {
+  const list = (DATA.eventi || []).slice().sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
+  const tipi = ['Evento', 'Verifica', 'Interrogazione', 'Compito', 'Gita', 'Uscita'];
+  return `
+    <div class="form-card" style="margin:0">
+      <div class="field-label">Nuovo evento</div>
+      <input class="text-input" id="dato-evento-titolo" maxlength="80" placeholder="Titolo (es. Uscita al museo)" />
+      <div class="rowflex" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+        <input class="text-input" id="dato-evento-data" type="date" value="${oggiISO()}" style="flex:1;min-width:130px;width:auto" />
+        <select class="select" id="dato-evento-tipo" style="flex:1;min-width:112px">
+          ${tipi.map((t) => `<option value="${t}">${t}</option>`).join('')}
+        </select>
+      </div>
+      <input class="text-input" id="dato-evento-materia" maxlength="40" placeholder="Materia (facoltativa)" style="margin-top:8px" />
+      <button class="btn small" data-act="dati-add-evento" style="width:100%;margin-top:10px">Aggiungi evento</button>
+    </div>
+    <div class="section-head" style="margin-top:20px"><h2>In calendario</h2><span class="muted tiny">${list.length}</span></div>
+    <div class="list-card" style="margin:0">
+      ${list.length ? list.map((e) => `<div class="row">
+        <div class="grow">
+          <div class="title">${esc(e.titolo)}</div>
+          <div class="sub">${fmtDataLunga(e.data)} · ${esc(e.tipo || 'Evento')}${e.materia ? ' · ' + esc(e.materia) : ''}</div>
+        </div>
+        ${iconaEliminaDato('eventi', e.id)}
+      </div>`).join('') : `<div class="row"><div class="grow"><div class="sub">Nessun evento. Aggiungine uno qui sopra.</div></div></div>`}
+    </div>
+  `;
+}
+
+/* ---------------- Azioni inserimento manuale ---------------- */
+
+function aggiungiPresenzaManuale() {
+  const tipo = document.getElementById('dato-pres-tipo')?.value || 'Assenza';
+  const data = document.getElementById('dato-pres-data')?.value || oggiISO();
+  const nota = (document.getElementById('dato-pres-nota')?.value || '').trim();
+  const giustificata = !!document.getElementById('dato-pres-giust')?.checked;
+  DATA.presenze = Array.isArray(DATA.presenze) ? DATA.presenze : [];
+  DATA.presenze.unshift({ id: nuovoIdDato('pres'), tipo, data, giustificata, nota });
+  salvaDatiManuali();
+  state.datiTab = 'presenze';
+  renderOverlay();
+  renderScreens(true);
+  toast('Presenza aggiunta');
+}
+
+function aggiungiVotoManuale() {
+  const eraDemo = !esisteImport();
+  const sel = document.getElementById('dato-voto-materia');
+  const nuova = (document.getElementById('dato-voto-nuova')?.value || '').trim();
+  const raw = (document.getElementById('dato-voto-numero')?.value || '').replace(',', '.');
+  const numero = Number(raw);
+  if (!raw || Number.isNaN(numero) || numero < 0 || numero > 10) {
+    toast('Inserisci un voto tra 0 e 10');
+    return;
+  }
+  let pk = sel?.value || '';
+  let nome = '';
+  DATA.materie = Array.isArray(DATA.materie) ? DATA.materie : [];
+  if (nuova) {
+    const esistente = DATA.materie.find((m) => m.nome.trim().toLowerCase() === nuova.toLowerCase());
+    if (esistente) {
+      pk = esistente.pk;
+      nome = esistente.nome;
+    } else {
+      nome = nuova;
+      pk = nuovoIdMateria(nuova);
+      const colori = ['#5E5CE6', '#FF375F', '#0A84FF', '#FF9F0A', '#30D158', '#BF5AF2'];
+      DATA.materie.push({ pk, nome, faMedia: true, colore: [colori[DATA.materie.length % colori.length], '#1C1C22'] });
+    }
+  } else {
+    const materia = (DATA.materie || []).find((m) => m.pk === pk);
+    if (!materia) { toast('Scegli o scrivi una materia'); return; }
+    nome = materia.nome;
+  }
+  const data = document.getElementById('dato-voto-data')?.value || oggiISO();
+  const prova = (document.getElementById('dato-voto-prova')?.value || 'Verifica').trim() || 'Verifica';
+  const faMenoMedia = !!document.getElementById('dato-voto-nomedia')?.checked;
+  const mese = Number(data.slice(5, 7));
+  const periodo = mese >= 8 || mese === 1 ? (mese >= 8 ? '1Q' : '2Q') : '2Q';
+  DATA.voti = Array.isArray(DATA.voti) ? DATA.voti : [];
+  DATA.voti.push({
+    id: nuovoIdDato('voto'),
+    pkMateria: pk,
+    desMateria: nome,
+    numero,
+    prova,
+    argomento: '',
+    tipo: '',
+    data,
+    docente: '',
+    commento: '',
+    faMenoMedia,
+    periodo,
+    manuale: true,
+  });
+  const primoInserimento = eraDemo && !loadArgoSession()?.refreshToken && state.settings.mediaDelleMedie;
+  salvaDatiManuali();
+  if (primoInserimento) {
+    state.settings.mediaDelleMedie = false;
+    saveState();
+    toast('Voto aggiunto · media calcolata dai tuoi voti');
+  } else {
+    toast('Voto aggiunto');
+  }
+  state.datiTab = 'voti';
+  renderOverlay();
+  renderScreens(true);
+  aggiornaBadgeBuste();
+}
+
+function aggiungiCompitoManuale() {
+  const materia = (document.getElementById('dato-compito-materia')?.value || '').trim();
+  const testo = (document.getElementById('dato-compito-testo')?.value || '').trim();
+  if (!testo) { toast('Scrivi il compito da svolgere'); return; }
+  const consegna = document.getElementById('dato-compito-data')?.value || oggiISO();
+  DATA.compiti = Array.isArray(DATA.compiti) ? DATA.compiti : [];
+  DATA.compiti.push({ id: nuovoIdDato('compito'), materia: materia || 'Compito', testo, consegna });
+  salvaDatiManuali();
+  state.datiTab = 'compiti';
+  renderOverlay();
+  renderScreens(true);
+  toast('Compito aggiunto');
+}
+
+function aggiungiEventoManuale() {
+  const titolo = (document.getElementById('dato-evento-titolo')?.value || '').trim();
+  if (!titolo) { toast('Scrivi il titolo dell’evento'); return; }
+  const data = document.getElementById('dato-evento-data')?.value || oggiISO();
+  const tipo = document.getElementById('dato-evento-tipo')?.value || 'Evento';
+  const materia = (document.getElementById('dato-evento-materia')?.value || '').trim();
+  DATA.eventi = Array.isArray(DATA.eventi) ? DATA.eventi : [];
+  DATA.eventi.push({ id: nuovoIdDato('evento'), titolo, data, tipo, materia });
+  salvaDatiManuali();
+  state.datiTab = 'eventi';
+  renderOverlay();
+  renderScreens(true);
+  toast('Evento aggiunto');
+}
+
+function toggleGiustificataDato(id) {
+  const p = (DATA.presenze || []).find((x) => String(x.id) === String(id));
+  if (!p) return;
+  p.giustificata = !p.giustificata;
+  salvaDatiManuali();
+  renderOverlay();
+  renderScreens(true);
+}
+
 /* ---------------- Presenze ---------------- */
 
 function htmlPresenze() {
@@ -745,6 +1043,7 @@ function htmlPresenze() {
       <div class="hero-row" style="margin:0 0 14px">
         ${Object.entries(stat).map(([k, v]) => `<div class="mini"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('')}
       </div>
+      <button class="btn small ghost" data-act="dati" data-v="presenze" style="margin:0 0 12px">+ Aggiungi a mano</button>
       <div class="chip-scroll" style="padding:0 0 12px">
         ${['Tutti', 'Assenza', 'Ritardo', 'Uscita'].map((t) => `<button class="chip ${filtro === t ? 'active' : ''}" data-act="pres-filtro" data-v="${t}">${t === 'Tutti' ? 'Tutti' : t + 'e'}</button>`).join('')}
       </div>
@@ -788,6 +1087,7 @@ function htmlEventi() {
         <div class="mini"><div class="k">Compiti</div><div class="v">${compiti}</div></div>
         <div class="mini"><div class="k">Da giust.</div><div class="v">${daGiust}</div></div>
       </div>
+      <button class="btn small ghost" data-act="dati" data-v="eventi" style="margin:0 0 12px">+ Aggiungi evento</button>
       ${next ? `<div class="hero" style="margin:0 0 8px">
         <div class="eyebrow">PROSSIMO IMPEGNO</div>
         <div style="font-size:24px;font-weight:800;letter-spacing:-.8px;margin-top:6px">${esc(next.titolo)}</div>
@@ -1356,6 +1656,7 @@ function normalizzaProfiloSingolo(obj) {
     ...DEMO,
     nome: obj.nome || obj.studente || DEMO.nome,
     scuola: obj.scuola || DEMO.scuola,
+    classe: obj.classe || DEMO.classe || '',
     utente: obj.utente || DEMO.utente,
     mediaGenerale: obj.mediaGenerale ?? obj.mediaVera ?? null,
     periodo: obj.periodo || (obj.periodi?.[0]?.nome) || DEMO.periodo,

@@ -71,7 +71,7 @@ function renderScopri() {
     <div class="page-head">
       <div class="titles">
         <h1>${saluto()}</h1>
-        <p>${esc(nomeVisualizzato())}${esisteImport() ? '' : ' · dati demo'}</p>
+        <p>${esc(nomeVisualizzato())}${DATA.classe ? ' · ' + esc(DATA.classe) : ''}${esisteImport() || DATA.classe ? '' : ' · dati demo'}</p>
       </div>
       <div class="head-actions">
         <button class="icon-btn" data-act="refresh" aria-label="Aggiorna">${icona('refresh')}</button>
@@ -79,7 +79,7 @@ function renderScopri() {
       </div>
     </div>
 
-    ${esisteImport() ? `<div class="demo-banner"><span>Dati importati sul dispositivo</span><span class="grow"></span>${loadArgoSession()?.refreshToken ? `<button data-act="refresh" style="margin-right:10px">Sincronizza</button>` : ''}<button data-act="settings">Gestisci</button></div>` : ''}
+    ${esisteImport() ? `<div class="demo-banner"><span>Dati personali sul dispositivo</span><span class="grow"></span>${loadArgoSession()?.refreshToken ? `<button data-act="refresh" style="margin-right:10px">Sincronizza</button>` : ''}<button data-act="dati" data-v="profilo" style="margin-right:10px">Modifica</button><button data-act="settings">Gestisci</button></div>` : `<div class="demo-banner"><span>Stai esplorando i dati demo</span><span class="grow"></span><button data-act="dati" data-v="profilo">Aggiungi i tuoi</button></div>`}
 
     <div class="hero" data-act="go-voti">
       <div class="eyebrow">${metodo}</div>
@@ -156,6 +156,7 @@ function renderScopri() {
       <div class="section-head"><h2>Scorciatoie</h2></div>
       <div class="shortcut-grid">
         ${[
+          ['I miei dati', '📝', 'dati'],
           ['Compiti', '📚', 'homework'],
           ['Presenze', '🕐', 'attendance'],
           ['Eventi', '📅', 'events'],

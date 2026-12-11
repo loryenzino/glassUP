@@ -52,6 +52,7 @@ function clearArgoSession() {
 const DEMO = {
   scuola: 'SC12345',
   utente: 'demo',
+  classe: '',
   profili: ['Lorenzo Rossi', 'Giulia Rossi'],
   nome: 'Lorenzo Rossi',
   mediaGenerale: 7.35,
@@ -282,6 +283,61 @@ try {
 }
 
 function saveImported() { try { localStorage.setItem('glassup-web-data', JSON.stringify(DATA)); } catch {} }
+
+/* ---------------- Dati inseriti a mano ---------------- */
+
+function nuovoIdDato(prefisso = 'dato') {
+  return `${prefisso}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/* Assegna un id stabile alle voci che non ce l'hanno (demo e import vecchi). */
+function assicuraIdsDati() {
+  const liste = ['voti', 'presenze', 'compiti', 'eventi'];
+  for (const lista of liste) {
+    const arr = Array.isArray(DATA[lista]) ? DATA[lista] : [];
+    arr.forEach((item, i) => {
+      if (!item.id) item.id = `${lista}-${i + 1}`;
+    });
+  }
+}
+
+assicuraIdsDati();
+
+function salvaDatiManuali() {
+  assicuraIdsDati();
+  saveImported();
+  uiRevision++;
+  saveState();
+}
+
+let _saveDatiTimer = null;
+function salvaDatiManualiDebounced(ms = 350) {
+  if (_saveDatiTimer) clearTimeout(_saveDatiTimer);
+  _saveDatiTimer = setTimeout(() => {
+    _saveDatiTimer = null;
+    salvaDatiManuali();
+    if (typeof renderScreens === 'function') renderScreens(true);
+  }, ms);
+}
+
+function eliminaDatoManuale(lista, id) {
+  if (!Array.isArray(DATA[lista])) return false;
+  const prima = DATA[lista].length;
+  DATA[lista] = DATA[lista].filter((item) => String(item.id) !== String(id));
+  if (DATA[lista].length === prima) return false;
+  salvaDatiManuali();
+  return true;
+}
+
+function nuovoIdMateria(nome) {
+  const base = String(nome || 'materia').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'materia';
+  let pk = `man-${base}`;
+  let n = 2;
+  while ((DATA.materie || []).some((m) => m.pk === pk)) pk = `man-${base}-${n++}`;
+  return pk;
+}
 
 /* ---------------- Utility ---------------- */
 
