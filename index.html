@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <title>glassUP — il tuo registro, ma bello</title>
-  <meta name="description" content="glassUP: client non ufficiale per DiDiUP/Argo Famiglia. Voti, buste, media e molto altro, con un'interfaccia in stile Apple Music." />
+  <meta name="description" content="glassUP 2.0: client non ufficiale per DiDiUP/Argo Famiglia. Voti, buste, media, Studio con focus e Lo-Fi, con un'interfaccia Liquid Glass in stile Apple Music." />
   <meta name="theme-color" content="#050507" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
@@ -24,19 +24,23 @@
     <section class="screen" id="screen-voti"></section>
     <section class="screen" id="screen-buste"></section>
     <section class="screen" id="screen-tutto"></section>
+    <section class="screen" id="screen-studio"></section>
     <section class="screen" id="screen-cerca"></section>
   </div>
 
   <nav id="tabbar" aria-label="Sezioni">
-    <div class="bar-shell">
-      <div class="glow" id="tab-glow"></div>
+    <div class="mini-player" id="mini-player" aria-live="polite"></div>
+    <div class="bar-shell" id="bar-shell">
+      <div class="glass-lens" id="glass-lens" aria-hidden="true">
+        <span class="lens-spec"></span>
+      </div>
       <div class="tabs" id="tabs">
         <button class="tab active" data-tab="0" aria-label="Scopri">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.3 2.6a1.1 1.1 0 0 1 1.4 0l8.3 6.9c.3.3.5.7.5 1.1V21a1 1 0 0 1-1 1h-5.2a1 1 0 0 1-1-1v-6.1H9.7V21a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-10.4c0-.4.2-.8.5-1.1z"/></svg>
           <span>Scopri</span>
         </button>
         <button class="tab" data-tab="1" aria-label="Voti">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="12" width="3.10" height="8.2" rx="1"/><rect x="8.4" y="7.5" width="3.10" height="12.7" rx="1"/><rect x="13.3" y="10" width="3.10" height="10.2" rx="1"/><rect x="18.2" y="4" width="3.10" height="16.2" rx="1" transform="translate(39.5 0) scale(-1 1)" opacity="0"/><rect x="18.2" y="4" width="2.3" height="16.2" rx="1"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="12" width="3.10" height="8.2" rx="1"/><rect x="8.4" y="7.5" width="3.10" height="12.7" rx="1"/><rect x="13.3" y="10" width="3.10" height="10.2" rx="1"/><rect x="18.2" y="4" width="2.3" height="16.2" rx="1"/></svg>
           <span>Voti</span>
         </button>
         <button class="tab" data-tab="2" aria-label="Buste">
@@ -47,7 +51,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.2 1.9"/></svg>
           <span>Tutto</span>
         </button>
-        <button class="tab" data-tab="4" aria-label="Cerca">
+        <button class="tab" data-tab="4" aria-label="Studio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M8 7h8M8 10.5h6"/></svg>
+          <span>Studio</span>
+        </button>
+        <button class="tab" data-tab="5" aria-label="Cerca">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7.1"/><path d="m16.2 16.2 4.4 4.4"/></svg>
           <span>Cerca</span>
         </button>
@@ -64,6 +72,7 @@
   <div id="toast" role="status"></div>
 
   <script src="data.js"></script>
+  <script src="study.js"></script>
   <script src="screens.js"></script>
   <script src="overlays.js"></script>
   <script src="app.js"></script>

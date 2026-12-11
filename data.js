@@ -159,6 +159,23 @@ function defaultState() {
       notifiche: true,
       oraNotifica: 18,
       profilo: 0,
+      /* Design system e personalizzazione granulare */
+      preset: 'apple',          // apple | google
+      glass: 70,                // intensità vetro 0-100
+      blur: 26,                 // px di sfocatura
+      opacity: 62,              // opacità superfici 0-100
+      refract: true,            // riflessi/bordo rifrangente
+      radius: 20,               // raggio base in px
+      density: 100,             // densità 80-120
+      iconSize: 23,             // px icone taskbar
+      labels: 'always',         // always | active | never
+      amoled: false,
+      spring: true,
+      performance: 'auto',      // auto | on | off
+      ripple: false,            // ripple Material
+      iconVariant: 'default',   // default | mono | sunset | mint | custom
+      iconCustom: '',
+      lofiVol: 35,
     },
     progress: {
       aperte: {},
@@ -173,6 +190,22 @@ function defaultState() {
       carteTotali: 0,
     },
     letti: {},
+    /* Studio locale: planner, appunti, obiettivi, lavagna, lo-fi */
+    study: {
+      planner: [],
+      notes: [],
+      goals: [],
+      whiteboard: '',
+      lofi: 'rain',
+    },
+    /* Reward system locale */
+    rewards: {
+      punti: 0,
+      streak: 0,
+      ultimoGiorno: '',
+      badge: {},
+      riscattati: {},
+    },
   };
 }
 
@@ -186,15 +219,31 @@ function loadState() {
       settings: { ...base.settings, ...(parsed.settings || {}) },
       progress: { ...base.progress, ...(parsed.progress || {}) },
       letti: parsed.letti || {},
+      study: { ...base.study, ...(parsed.study || {}) },
+      rewards: { ...base.rewards, ...(parsed.rewards || {}) },
     };
   } catch {
     return defaultState();
   }
 }
 
+let uiRevision = 0;
+
 function saveState() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch {}
+  uiRevision++;
 }
+
+let _saveTimer = null;
+function saveStateDebounced(ms = 220) {
+  if (_saveTimer) clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(() => { _saveTimer = null; saveState(); }, ms);
+}
+
+window.addEventListener('pagehide', () => {
+  if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+  saveState();
+});
 
 let state = loadState();
 
@@ -635,3 +684,73 @@ const ICON = {
 };
 
 function icona(nome) { return ICON[nome] || ''; }
+
+/* ---------------- Design system: preset ---------------- */
+
+const PRESET = {
+  apple: {
+    nome: 'Apple · Liquid Glass',
+    glass: 78, blur: 30, opacity: 58, refract: true, radius: 22,
+    density: 100, iconSize: 23, labels: 'always', ripple: false, spring: true,
+  },
+  google: {
+    nome: 'Google · Material 3',
+    glass: 0, blur: 0, opacity: 96, refract: false, radius: 18,
+    density: 96, iconSize: 24, labels: 'active', ripple: true, spring: true,
+  },
+};
+
+function applicaPresetValori(nome) {
+  const p = PRESET[nome] || PRESET.apple;
+  Object.assign(state.settings, { preset: nome, ...p });
+  saveState();
+}
+
+/* ---------------- Reward system locale ---------------- */
+
+function rewardGiorno() {
+  return oggiISO();
+}
+
+function rewardStreak() {
+  const oggi = rewardGiorno();
+  const r = state.rewards;
+  if (r.ultimoGiorno === oggi) return r.streak;
+  const ieri = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  r.streak = r.ultimoGiorno === ieri ? (r.streak || 0) + 1 : 1;
+  r.ultimoGiorno = oggi;
+  return r.streak;
+}
+
+function aggiungiPunti(n, motivo = '') {
+  const r = state.rewards;
+  r.punti = Math.max(0, (r.punti || 0) + n);
+  if (n > 0) rewardStreak();
+  if (motivo) r.ultimoMotivo = motivo;
+  saveState();
+  return r.punti;
+}
+
+const RICOMPENSE = [
+  { id: 'tema-neon', nome: 'Sfondo Neon', costo: 100, emoji: '🌌', background: 'neon' },
+  { id: 'tema-ghiaccio', nome: 'Sfondo Ghiaccio', costo: 100, emoji: '🧊', background: 'ghiaccio' },
+  { id: 'accento-viola', nome: 'Accento Viola', costo: 150, emoji: '🟣', colore: '#BF5AF2' },
+  { id: 'accento-ciano', nome: 'Accento Ciano', costo: 150, emoji: '🩵', colore: '#22D3EE' },
+  { id: 'stile-google', nome: 'Stile Pixel', costo: 250, emoji: '🤖', preset: 'google' },
+  { id: 'stile-apple', nome: 'Stile Liquid Glass', costo: 250, emoji: '🍎', preset: 'apple' },
+];
+
+function riscattaRicompensa(id) {
+  const ric = RICOMPENSE.find((r) => r.id === id);
+  if (!ric) return { ok: false, msg: 'Ricompensa sconosciuta' };
+  state.rewards.riscattati = state.rewards.riscattati || {};
+  if (state.rewards.riscattati[id]) return { ok: false, msg: 'Già riscattata' };
+  if ((state.rewards.punti || 0) < ric.costo) return { ok: false, msg: `Ti servono ${ric.costo - (state.rewards.punti || 0)} punti` };
+  state.rewards.punti -= ric.costo;
+  state.rewards.riscattati[id] = true;
+  if (ric.preset) applicaPresetValori(ric.preset);
+  if (ric.colore) state.settings.accent = ric.colore;
+  if (ric.background) state.settings.background = ric.background;
+  saveState();
+  return { ok: true, msg: `${ric.nome} sbloccato` };
+}

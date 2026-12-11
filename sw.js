@@ -1,10 +1,11 @@
 /* glassUP web — service worker: shell offline + aggiornamenti rapidi. */
-const VERSION = 'glassup-v1.2.1';
+const VERSION = 'glassup-v2.0.0';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './data.js',
+  './study.js',
   './screens.js',
   './overlays.js',
   './app.js',

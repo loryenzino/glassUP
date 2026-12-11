@@ -161,6 +161,8 @@ function renderScopri() {
           ['Eventi', '📅', 'events'],
           ['Bacheca', '📣', 'board'],
           ['Strumenti', '🧮', 'tools'],
+          ['Studio', '🎧', 'go-studio'],
+          ['Wrapped', '✨', 'wrapped'],
           ['Tutto', '🧭', 'go-tutto'],
         ].map(([label, emoji, act]) => `
           <button class="shortcut" data-act="${act}">
@@ -649,25 +651,395 @@ function renderCerca() {
   `;
 }
 
+/* ---------------- Studio ---------------- */
+
+function renderStudio() {
+  const tab = state.studioTab || 'focus';
+  const f = state.focus || { durata: 25, rimanente: 25 * 60, running: false };
+  const r = state.rewards || {};
+  const html = `
+    <div class="page-head">
+      <div class="titles">
+        <h1>Studio</h1>
+        <p>Timer, planner, appunti e lavagna · tutto sul dispositivo</p>
+      </div>
+      <div class="head-actions">
+        <button class="icon-btn" data-act="settings" aria-label="Personalizza">${icona('gear')}</button>
+      </div>
+    </div>
+
+    <div class="studio-stats">
+      <div class="ss"><b>${r.punti || 0}</b><span>PUNTI</span></div>
+      <div class="ss"><b>${r.streak || 0}🔥</b><span>SERIE</span></div>
+      <div class="ss"><b>${state.progress.focusMinuti || 0}</b><span>MINUTI</span></div>
+      <div class="ss"><b>${livello()}</b><span>LIVELLO</span></div>
+    </div>
+
+    <div class="section" style="padding-top:2px">
+      <div class="segmented scroll-x studio-tabs">
+        ${[['focus', '⏱️ Focus'], ['planner', '🗓️ Planner'], ['note', '📝 Appunti'], ['lavagna', '🖌️ Lavagna'], ['libri', '📚 Libri'], ['ai', '🤖 AI'], ['premi', '🏆 Premi']]
+          .map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="studio-tab" data-v="${k}">${l}</button>`).join('')}
+      </div>
+    </div>
+
+    <div id="studio-body">${htmlStudioTab(tab)}</div>
+
+    ${tab === 'focus' && f.running ? `<div class="studio-live"><span class="mini-dot"></span> Sessione in corso · il timer continua anche cambiando sezione</div>` : ''}
+  `;
+  $('#screen-studio').innerHTML = html;
+  if (tab === 'lavagna') requestAnimationFrame(inizializzaLavagna);
+}
+
+function htmlStudioTab(tab) {
+  if (tab === 'planner') return htmlStudioPlanner();
+  if (tab === 'note') return htmlStudioNote();
+  if (tab === 'lavagna') return htmlStudioLavagna();
+  if (tab === 'libri') return htmlStudioLibri();
+  if (tab === 'ai') return htmlStudioAi();
+  if (tab === 'premi') return htmlStudioPremi();
+  return htmlStudioFocus();
+}
+
+function htmlStudioFocus() {
+  const f = state.focus || { durata: 25, rimanente: 25 * 60, running: false, fatto: false };
+  const min = Math.floor(f.rimanente / 60);
+  const sec = f.rimanente % 60;
+  const pct = 1 - f.rimanente / (f.durata * 60);
+  const R = 54, C = 2 * Math.PI * R;
+  return `
+    <div class="section">
+      <div class="focus-hero">
+        <div class="focus-ring small">
+          <svg width="148" height="148" viewBox="0 0 148 148">
+            <circle cx="74" cy="74" r="${R}" fill="none" stroke="color-mix(in srgb, var(--text) 10%, transparent)" stroke-width="9"/>
+            <circle cx="74" cy="74" r="${R}" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round"
+              stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" id="studio-ring"/>
+          </svg>
+          <div class="focus-time">
+            <b id="studio-clock">${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}</b>
+            <span>${f.fatto ? 'Completato' : f.running ? 'In corso' : 'Pronto'}</span>
+          </div>
+        </div>
+        <div class="focus-actions">
+          <div class="segmented">
+            ${[15, 25, 50].map((m) => `<button class="${f.durata === m ? 'on' : ''}" data-act="focus-durata" data-v="${m}">${m}m</button>`).join('')}
+          </div>
+          <div class="rowflex" style="gap:10px;margin-top:10px">
+            <button class="btn" data-act="focus-toggle">${f.running ? 'Pausa' : f.fatto ? 'Ricomincia' : 'Inizia'}</button>
+            <button class="btn ghost" style="width:auto;padding:13px 18px" data-act="focus-reset">Reset</button>
+          </div>
+          <div class="focus-hint">Ogni minuto vale 2 XP e ${state.settings.animazioni ? '' : ''}+5 punti al completamento.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <h2>Musica Lo-Fi</h2>
+        <span class="muted tiny">sintetizzata offline</span>
+      </div>
+      <div class="lofi-grid">
+        ${Object.entries(LOFI_TRACCE).map(([k, t]) => `
+          <button class="lofi-card ${lofiState.playing && lofiState.track === k ? 'on' : ''}" data-act="lofi-play" data-v="${k}">
+            <span class="lofi-emoji">${t.emoji}</span>
+            <span class="lofi-name">${t.nome}</span>
+            <span class="lofi-sub">${t.sub}</span>
+            <span class="lofi-eq"><i></i><i></i><i></i></span>
+          </button>`).join('')}
+      </div>
+      <div class="settings-row" style="border:0;padding:12px 4px 0">
+        <div class="grow"><div class="t">Volume</div></div>
+        <span class="muted tiny" id="lofi-vol-label">${state.settings.lofiVol ?? 35}%</span>
+      </div>
+      <input type="range" min="0" max="100" step="5" value="${state.settings.lofiVol ?? 35}" data-input="lofi-vol" />
+      <div class="rowflex" style="margin-top:10px">
+        <button class="btn ghost" data-act="lofi-toggle">${lofiState.playing ? 'Ferma' : 'Riproduci'}</button>
+        <button class="btn ghost" data-act="focus">Apri Focus a schermo intero</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>Oggi</h2><button class="more" data-act="studio-tab" data-v="planner">Planner ${icona('chev')}</button></div>
+      <div class="list-card">
+        ${plannerItems().filter((p) => !p.fatto).slice(0, 5).map((p) => `
+          <div class="row">
+            <div class="grow"><div class="title">${esc(p.titolo)}</div><div class="sub">${gioRel(p.data)}</div></div>
+            <button class="icon-btn tiny" data-act="planner-toggle" data-id="${esc(p.id)}" aria-label="Completa">✓</button>
+          </div>`).join('') || `<div class="row"><div class="grow"><div class="sub">Niente in programma. Aggiungi un impegno nel planner.</div></div></div>`}
+      </div>
+    </div>
+  `;
+}
+
+function gioRel(iso) {
+  const g = giorniA(iso);
+  if (g === 0) return 'Oggi';
+  if (g === 1) return 'Domani';
+  if (g === -1) return 'Ieri';
+  return fmtData(iso);
+}
+
+function htmlStudioPlanner() {
+  const items = plannerItems();
+  const oggi = new Date();
+  const y = oggi.getFullYear();
+  const m = oggi.getMonth();
+  const primo = new Date(y, m, 1);
+  const offset = (primo.getDay() + 6) % 7;
+  const giorniMese = new Date(y, m + 1, 0).getDate();
+  const perGiorno = new Map();
+  items.forEach((p) => {
+    if (!perGiorno.has(p.data)) perGiorno.set(p.data, []);
+    perGiorno.get(p.data).push(p);
+  });
+  const cells = [];
+  for (let i = 0; i < offset; i++) cells.push('<span class="cal-day vuoto"></span>');
+  for (let d = 1; d <= giorniMese; d++) {
+    const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const lista = perGiorno.get(iso) || [];
+    const isOggi = iso === oggiISO();
+    cells.push(`<span class="cal-day ${isOggi ? 'today' : ''} ${lista.length ? 'has' : ''}" title="${lista.length} impegni">${d}${lista.length ? '<i></i>' : ''}</span>`);
+  }
+  return `
+    <div class="section">
+      <div class="cal-card">
+        <div class="cal-head">${oggi.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</div>
+        <div class="cal-week"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+        <div class="cal-grid">${cells.join('')}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>Nuovo impegno</h2></div>
+      <div class="form-card">
+        <input class="text-input" id="planner-titolo" placeholder="Es. Ripassare le derivate" maxlength="80" />
+        <div class="rowflex" style="margin-top:10px;gap:10px">
+          <input class="text-input" type="date" id="planner-data" value="${oggiISO()}" style="flex:1" />
+          <button class="btn small" data-act="planner-add">Aggiungi</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>In programma</h2><span class="muted tiny">${items.filter((p) => !p.fatto).length} da fare</span></div>
+      <div class="list-card">
+        ${items.length ? items.map((p) => `
+          <div class="row ${p.fatto ? 'done' : ''}">
+            <button class="check ${p.fatto ? 'on' : ''}" data-act="planner-toggle" data-id="${esc(p.id)}" aria-label="Fatto"></button>
+            <div class="grow"><div class="title">${esc(p.titolo)}</div><div class="sub">${gioRel(p.data)}</div></div>
+            <button class="icon-btn tiny" data-act="planner-del" data-id="${esc(p.id)}" aria-label="Elimina">${icona('close')}</button>
+          </div>`).join('') : `<div class="row"><div class="grow"><div class="sub">Planner vuoto.</div></div></div>`}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>Obiettivi di studio</h2><span class="muted tiny">${(state.study?.goals || []).length} attivi</span></div>
+      <div class="list-card">
+        ${(state.study?.goals || []).length ? (state.study.goals).map((g) => `
+          <div class="row ${g.fatto >= g.target ? 'done' : ''}">
+            <div class="grow">
+              <div class="title">${esc(g.testo)}</div>
+              <div class="sub">${g.fatto || 0}/${g.target}${g.scadenza ? ' · ' + gioRel(g.scadenza) : ''}</div>
+              <div class="rw-bar" style="margin:8px 0 2px"><i style="width:${Math.round(((g.fatto || 0) / g.target) * 100)}%"></i></div>
+            </div>
+            <button class="icon-btn tiny" data-act="goal-avanza" data-id="${esc(g.id)}" aria-label="Aggiungi progresso">+1</button>
+            <button class="icon-btn tiny" data-act="goal-del" data-id="${esc(g.id)}" aria-label="Elimina">${icona('close')}</button>
+          </div>`).join('') : `<div class="row"><div class="grow"><div class="sub">Nessun obiettivo. Aggiungine uno qui sotto.</div></div></div>`}
+      </div>
+      <div class="form-card" style="margin-top:10px">
+        <input class="text-input" id="goal-testo" placeholder="Es. Ripassare 3 capitoli di storia" maxlength="90" />
+        <div class="rowflex" style="margin-top:10px;gap:10px">
+          <input class="text-input" type="date" id="goal-data" style="flex:1" />
+          <input class="text-input" type="number" id="goal-target" min="1" max="99" value="5" style="width:76px" aria-label="Passi" />
+          <button class="btn small" data-act="goal-add">Crea</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function htmlStudioNote() {
+  const note = state.study?.notes || [];
+  return `
+    <div class="section">
+      <div class="rowflex">
+        <button class="btn small" data-act="nota-new">Nuovo appunto</button>
+        <button class="btn small ghost" data-act="nota-import">Importa file</button>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>Archivio locale</h2><span class="muted tiny">${note.length} file</span></div>
+      <div class="list-card">
+        ${note.length ? note.map((n) => `
+          <button class="row row-btn" data-act="nota-open" data-id="${esc(n.id)}">
+            <span class="note-ico">📄</span>
+            <div class="grow" style="text-align:left">
+              <div class="title">${esc(n.titolo)}</div>
+              <div class="sub">${fmtData(n.data)} · ${esc((n.testo || '').slice(0, 60))}${(n.testo || '').length > 60 ? '…' : ''}</div>
+            </div>
+            ${icona('chev')}
+          </button>`).join('') : `<div class="row"><div class="grow"><div class="sub">Nessun appunto. Importa un PDF convertito in testo o scrivine uno.</div></div></div>`}
+      </div>
+    </div>
+    <div class="section">
+      <div class="disclaimer">Gli appunti restano in <b>localStorage</b> sul dispositivo. Per file grandi usa l’import come testo: nessun cloud, nessun upload.</div>
+    </div>
+  `;
+}
+
+function htmlStudioLavagna() {
+  return `
+    <div class="section">
+      <div class="lavagna-bar">
+        <div class="lavagna-colori">
+          ${['#FA2D48', '#FFD60A', '#34D399', '#0A84FF', '#BF5AF2', '#F5F5F7'].map((c) => `
+            <button class="lavagna-dot ${c === '#FA2D48' ? 'on' : ''}" data-act="lavagna-colore" data-lavagna-colore="${c}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}
+        </div>
+        <input type="range" min="1" max="18" step="1" value="4" data-input="lavagna-spessore" style="max-width:90px" />
+        <button class="btn small ghost" data-act="lavagna-pulisci">Pulisci</button>
+        <button class="btn small" data-act="lavagna-export">PNG</button>
+      </div>
+      <div class="lavagna-wrap">
+        <canvas id="whiteboard"></canvas>
+      </div>
+      <div class="disclaimer" style="margin-top:10px">Disegno fluido su canvas, salvato automaticamente. Esporta in PNG con un tocco.</div>
+    </div>
+  `;
+}
+
+const LIBRI = [
+  { nome: 'Hub Scuola', emoji: '📗', url: 'https://www.hubscuola.it/', sub: 'Libri digitali e esercizi' },
+  { nome: 'Hub Test', emoji: '📝', url: 'https://www.hubtest.it/', sub: 'Verifiche e palestre' },
+  { nome: 'Google Classroom', emoji: '🎒', url: 'https://classroom.google.com/', sub: 'Corsi e materiali' },
+  { nome: 'Teams', emoji: '💬', url: 'https://teams.microsoft.com/', sub: 'Lezioni e chat' },
+  { nome: 'Portale Argo', emoji: '🏫', url: 'https://portaleargo.it/famiglia/', sub: 'Registro ufficiale' },
+];
+
+function htmlStudioLibri() {
+  return `
+    <div class="section">
+      <div class="section-head"><h2>Libri e piattaforme</h2></div>
+      <div class="books-grid">
+        ${LIBRI.map((l) => `
+          <a class="book-card" href="${l.url}" target="_blank" rel="noopener noreferrer">
+            <span class="book-emoji">${l.emoji}</span>
+            <span class="book-name">${l.nome}</span>
+            <span class="book-sub">${l.sub}</span>
+            <span class="book-open">Apri ↗</span>
+          </a>`).join('')}
+      </div>
+    </div>
+    <div class="section">
+      <div class="disclaimer">Le piattaforme scolastiche bloccano l’incorporamento in una pagina esterna per sicurezza: si aprono nel browser o nell’app installata. La PWA resta installata e i tuoi dati restano qui.</div>
+    </div>
+  `;
+}
+
+function htmlStudioAi() {
+  const key = getAiKey();
+  return `
+    <div class="section">
+      <div class="section-head"><h2>Assistente AI</h2><span class="muted tiny">BYOK</span></div>
+      <div class="form-card">
+        <div class="settings-row" style="border:0;padding:0 0 10px">
+          <div class="grow"><div class="t">Gemini API key</div><div class="d">Resta solo su questo dispositivo</div></div>
+        </div>
+        <input class="text-input" id="ai-key" type="password" placeholder="AIza…" value="${esc(key)}" autocomplete="off" />
+        <div class="rowflex" style="margin-top:10px;gap:10px">
+          <select class="select" id="ai-model" style="flex:1">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+            <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+          </select>
+          <button class="btn small ghost" data-act="ai-save">Salva</button>
+        </div>
+        <textarea class="text-input" id="ai-prompt" rows="4" placeholder="Es. Spiegami la fotosintesi con un esempio semplice" style="margin-top:10px"></textarea>
+        <button class="btn" data-act="ai-ask" style="margin-top:10px">Chiedi</button>
+        <div id="ai-out" class="ai-out"></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="disclaimer">La richiesta parte direttamente dal tuo browser verso Google con la tua chiave: nessun server glassUP in mezzo. Non incollare dati personali del registro.</div>
+    </div>
+  `;
+}
+
+function htmlStudioPremi() {
+  const r = state.rewards || {};
+  return `
+    <div class="section">
+      <button class="banner" data-act="wrapped">
+        <div class="b-icon">✨</div>
+        <div class="grow">
+          <div class="b-title">GlassUP Wrapped</div>
+          <div class="b-text">La tua media, le materie e i momenti di studio in un poster da salvare.</div>
+        </div>
+        ${icona('chev')}
+      </button>
+    </div>
+    <div class="section">
+      <div class="reward-hero">
+        <div class="rw-points">${r.punti || 0}<small>punti</small></div>
+        <div class="rw-sub">Serie ${r.streak || 0} giorni · Livello ${livello()} ${titoloLivello()}</div>
+        <div class="rw-bar"><i style="width:${Math.round(percentualeLivello() * 100)}%"></i></div>
+        <div class="rw-xp">${xpTotale()} XP · ${xpAlProssimo()} al prossimo livello</div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>Ricompense</h2></div>
+      <div class="reward-grid">
+        ${RICOMPENSE.map((x) => {
+          const preso = r.riscattati?.[x.id];
+          const puoi = (r.punti || 0) >= x.costo && !preso;
+          return `<button class="reward-card ${preso ? 'done' : ''}" data-act="reward" data-id="${x.id}" ${preso || !puoi ? 'disabled' : ''}>
+            <span class="rw-emoji">${x.emoji}</span>
+            <span class="rw-name">${x.nome}</span>
+            <span class="rw-cost">${preso ? 'Sbloccato' : x.costo + ' pt'}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>Badge</h2></div>
+      <div class="badge-grid">
+        ${obiettivi().slice(0, 9).map((o) => `<div class="badge-card ${o.sbloccato ? 'on' : ''}">
+          <span>${o.emoji}</span><b>${esc(o.titolo)}</b><small>${o.sbloccato ? 'Sbloccato' : esc(o.desc)}</small>
+        </div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
 /* ---------------- Render principale ---------------- */
 
-function renderScreens() {
-  renderScopri();
-  renderVoti();
-  renderBuste();
-  renderTutto();
-  renderCerca();
+function renderScreens(forceAll = false) {
+  const mappa = [renderScopri, renderVoti, renderBuste, renderTutto, renderStudio, renderCerca];
+  const schermi = $$('.screen');
+  if (forceAll) {
+    mappa.forEach((fn, i) => {
+      fn();
+      if (schermi[i]) schermi[i].dataset.rev = String(uiRevision);
+    });
+    return;
+  }
+  const i = state.tab || 0;
+  const scr = schermi[i];
+  if (scr && scr.dataset.rev === String(uiRevision)) return;
+  const fn = mappa[i];
+  if (fn) fn();
+  if (scr) scr.dataset.rev = String(uiRevision);
 }
 
 function mostraTab(i) {
   state.tab = i;
   $$('.screen').forEach((s, k) => s.classList.toggle('active', k === i));
   $$('#tabbar .tab').forEach((t, k) => t.classList.toggle('active', k === i));
-  const glow = $('#tab-glow');
-  if (glow) glow.style.left = `${((i + 0.5) / 5) * 100}%`;
-  $('#tabbar').dataset.tab = String(i);
-  window.scrollTo({ top: 0, behavior: state.settings.animazioni ? 'smooth' : 'auto' });
-  if (i === 4) setTimeout(() => $('#search-input')?.focus(), 120);
+  renderScreens();
+  if (window.aggiornaLenteTab) window.aggiornaLenteTab(i);
+  const bar = $('#tabbar');
+  if (bar) bar.dataset.tab = String(i);
+  window.scrollTo({ top: 0, behavior: state.settings.animazioni && !prestazioniForzate() ? 'smooth' : 'auto' });
+  if (i === 5) setTimeout(() => $('#search-input')?.focus(), 120);
 }
 
 function aggiornaBadgeBuste() {

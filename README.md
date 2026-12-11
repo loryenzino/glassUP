@@ -13,9 +13,18 @@ Il registro DiDiUP/Argo con un'altra faccia: media sempre in vista, voti come ca
 - **Voti** — hero con anello della media, filtri per periodo, materie con medie, elenco voti con badge.
 - **Buste** — pacchetti da 3 carte, apertura animata carta per carta, rarità con effetti, album filtrabile, busta del giorno con serie, probabilità.
 - **Tutto** — timeline unica di voti, compiti, eventi, note, bacheca e diario, con filtri.
+- **Studio** — timer di concentrazione con mini-player, musica Lo-Fi sintetizzata offline, planner con calendario, appunti locali, obiettivi, lavagna con export PNG, libri digitali, assistente AI BYOK (Gemini) e reward system.
 - **Cerca** — ricerca in voti, materie, compiti, docenti, bacheca.
-- **Extra** — calcolatrice, sufficienza, pagella, focus con XP, presenze, eventi, bacheca, dettaglio materia.
-- **Personalizza** — tema chiaro/scuro/sistema, accento, sfondo, dimensione testo, privacy (nascondi voti/media, media finta), media DiDiUP o tutti i voti.
+- **Extra** — calcolatrice, sufficienza, pagella, focus con XP, presenze, eventi, bacheca, dettaglio materia, **GlassUP Wrapped**.
+- **Personalizza** — design system **Liquid Glass** o **Material 3**, vetro (blur, opacità, riflessi, raggio), densità, icone, etichette, tema chiaro/scuro/AMOLED, accento, sfondo, icona app, prestazioni automatiche; privacy (nascondi voti/media, media finta), media DiDiUP o tutti i voti.
+
+## Taskbar Liquid Glass
+
+La barra in basso usa una **lente di vetro trascinabile**: si può trascinare col dito (o col mouse), le icone si illuminano al passaggio e al rilascio la lente fa snap sulla sezione più vicina con una molla. Sopra la barra compare il **mini-player** con il timer di studio e la traccia Lo-Fi. Tutto è guidato da CSS variables e `data-*`, quindi ogni modifica si vede subito senza riavviare.
+
+## Studio local-first
+
+Tutto lo Studio vive in `localStorage`: planner, appunti (import `.txt`/`.md`), obiettivi, lavagna (canvas, export PNG), punti e serie. La musica Lo-Fi è **sintetizzata con Web Audio** (pioggia, caffè, spazio, piano): nessun file audio scaricato. L'AI è **BYOK**: la chiave Gemini resta sul dispositivo e le richieste partono dal browser verso Google, senza server glassUP.
 
 ## Conti e medie
 
@@ -46,12 +55,14 @@ L'APK di debug finisce in `android/app/build/outputs/apk/debug/`.
 
 | File | Contenuto |
 | --- | --- |
-| `index.html` | shell, tab bar, manifest |
-| `styles.css` | design system, componenti, animazioni |
-| `data.js` | demo, stato, medie, carte, rarità, obiettivi |
-| `screens.js` | Scopri, Voti, Buste, Tutto, Cerca |
-| `overlays.js` | impostazioni, strumenti, compiti, focus, presenze, eventi, bacheca, dettaglio, buste |
-| `app.js` | bootstrap, eventi, tema, swipe, service worker |
+| `index.html` | shell, tab bar con lente, mini-player, manifest |
+| `styles.css` | design system Apple/Material 3, componenti, animazioni |
+| `data.js` | demo, stato, preset, medie, carte, rarità, reward |
+| `study.js` | Studio: focus, Lo-Fi Web Audio, planner, appunti, lavagna, AI, Wrapped |
+| `screens.js` | Scopri, Voti, Buste, Tutto, Studio, Cerca |
+| `overlays.js` | impostazioni, strumenti, compiti, focus, presenze, eventi, bacheca, dettaglio, buste, appunti, Wrapped |
+| `app.js` | bootstrap, eventi, aspetto, drag della taskbar, performance, service worker |
+| `sw.js` | cache offline della shell |
 
 ## Privacy
 

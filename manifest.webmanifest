@@ -18,6 +18,7 @@
   ],
   "shortcuts": [
     { "name": "Voti", "url": "./#voti", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Buste", "url": "./#buste", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Buste", "url": "./#buste", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Studio", "url": "./#studio", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

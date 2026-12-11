@@ -44,6 +44,8 @@ function renderOverlay() {
   else if (k === 'board') el.innerHTML = htmlBacheca();
   else if (k === 'subject') el.innerHTML = htmlMateria(state.overlayParam);
   else if (k === 'collega') el.innerHTML = htmlCollega();
+  else if (k === 'nota') el.innerHTML = htmlNota(state.overlayParam);
+  else if (k === 'wrapped') el.innerHTML = htmlWrapped();
   else el.innerHTML = '';
 }
 
@@ -55,9 +57,139 @@ function htmlImpostazioni() {
   const s = state.settings;
   const profili = DATA.profili || [];
   const dataAgg = new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  const iconUrl = window.svgIconaApp ? window.svgIconaApp(s.iconVariant, s.iconCustom) : 'icons/icon-192.png';
+  const slider = (id, label, min, max, step, value, suffix = '%') => `
+    <div class="settings-row" style="display:block">
+      <div class="rowflex"><div class="grow t">${label}</div><span class="muted tiny" id="${id}-label">${value}${suffix}</span></div>
+      <input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-input="${id}" />
+    </div>`;
+
   return `
     ${sheetHead('Personalizza')}
     <div class="sheet-body">
+
+      <div class="settings-group">
+        <div class="label">Design system</div>
+        <div class="preset-grid">
+          <button class="preset-card ${s.preset !== 'google' ? 'on' : ''}" data-act="preset" data-v="apple">
+            <span class="preset-preview apple"><i></i><i></i><i></i><i></i></span>
+            <span class="preset-name">Liquid Glass</span>
+            <span class="preset-desc">Vetro, blur, molle iOS</span>
+          </button>
+          <button class="preset-card ${s.preset === 'google' ? 'on' : ''}" data-act="preset" data-v="google">
+            <span class="preset-preview google"><i></i><i></i><i></i><i></i></span>
+            <span class="preset-name">Material 3</span>
+            <span class="preset-desc">Toni pieni, pillole Pixel</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="label">Vetro e materiali</div>
+        <div class="box">
+          ${slider('glass', 'Intensità vetro', 0, 100, 1, s.glass ?? 70)}
+          ${slider('blur', 'Sfocatura', 0, 44, 1, s.blur ?? 26, 'px')}
+          ${slider('opacity', 'Opacità superfici', 18, 99, 1, s.opacity ?? 62)}
+          <div class="settings-row">
+            <div class="grow"><div class="t">Riflessi sul bordo</div><div class="d">Luce e rifrazione del vetro</div></div>
+            <button class="switch ${s.refract ? 'on' : ''}" data-act="toggle-refract" aria-label="Riflessi"></button>
+          </div>
+          ${slider('radius', 'Raggio dei bordi', 4, 34, 1, s.radius ?? 20, 'px')}
+          ${slider('density', 'Densità elementi', 80, 120, 1, s.density ?? 100)}
+          ${slider('icon-size', 'Dimensione icone', 18, 30, 1, s.iconSize ?? 23, 'px')}
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:9px">Etichette nella barra</div>
+            <div class="segmented">
+              ${[['always', 'Sempre'], ['active', 'Solo attiva'], ['never', 'Solo icone']].map(([v, l]) => `<button class="${s.labels === v ? 'on' : ''}" data-act="labels" data-v="${v}">${l}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="label">Colori e tema</div>
+        <div class="box">
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:9px">Modalità</div>
+            <div class="segmented">
+              ${['system', 'light', 'dark'].map((v) => `<button class="${s.theme === v ? 'on' : ''}" data-act="theme" data-v="${v}">${v === 'system' ? 'Sistema' : v === 'light' ? 'Chiaro' : 'Scuro'}</button>`).join('')}
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">AMOLED nero puro</div><div class="d">Nero assoluto, meno consumo</div></div>
+            <button class="switch ${s.amoled ? 'on' : ''}" data-act="toggle-amoled" aria-label="AMOLED"></button>
+          </div>
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:9px">Colore accento</div>
+            <div class="swatches">
+              ${ACCENTI.map((c) => `<button class="swatch ${s.accent.toUpperCase() === c.toUpperCase() ? 'on' : ''}" style="background:${c}" data-act="accent" data-color="${c}" aria-label="${c}"></button>`).join('')}
+              <label class="swatch custom" title="Personalizzato" style="background:conic-gradient(#ff3b30,#ffcc00,#34c759,#0a84ff,#bf5af2,#ff3b30)">
+                <input type="color" data-input="accent-custom" value="${esc(s.accent)}" />
+              </label>
+            </div>
+          </div>
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:9px">Sfondo</div>
+            <div class="segmented">
+              ${[['aurora', 'Aurora'], ['tramonto', 'Tramonto'], ['mono', 'Mono'], ['neon', 'Neon'], ['ghiaccio', 'Ghiaccio']].map(([v, l]) => `<button class="${s.background === v ? 'on' : ''}" data-act="background" data-v="${v}">${l}</button>`).join('')}
+            </div>
+          </div>
+          ${slider('font', 'Dimensione testo', 85, 130, 5, s.fontScale, '%')}
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="label">Icona app</div>
+        <div class="box">
+          <div class="icon-grid">
+            ${[['default', 'Classica'], ['mono', 'Mono'], ['sunset', 'Sunset'], ['mint', 'Mint']].map(([v, l]) => `
+              <button class="icon-chip ${s.iconVariant === v ? 'on' : ''}" data-act="icon-variant" data-v="${v}">
+                <img src="${window.svgIconaApp ? window.svgIconaApp(v) : 'icons/icon-192.png'}" alt="" />
+                <span>${l}</span>
+              </button>`).join('')}
+            <button class="icon-chip ${s.iconVariant === 'custom' ? 'on' : ''}" data-act="icon-upload">
+              <img src="${s.iconCustom || iconUrl}" alt="" />
+              <span>Carica PNG</span>
+            </button>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="d">Su iPhone l’icona nella Home si aggiorna dopo aver rimosso e riaggiunto il sito.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="label">Prestazioni</div>
+        <div class="box">
+          <div class="settings-row" style="display:block">
+            <div class="t" style="margin-bottom:4px">Profilo</div>
+            <div class="d" style="margin-bottom:9px">Auto riduce il vetro quando la batteria è sotto il 20%.</div>
+            <div class="segmented">
+              ${[['auto', 'Auto'], ['on', 'Performance'], ['off', 'Qualità']].map(([v, l]) => `<button class="${s.performance === v ? 'on' : ''}" data-act="performance" data-v="${v}">${l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Animazioni</div><div class="d">Transizioni, molle e coriandoli</div></div>
+            <button class="switch ${s.animazioni ? 'on' : ''}" data-act="toggle-anim" aria-label="Animazioni"></button>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Molle elastiche</div><div class="d">Snap della lente e rimbalzi iOS</div></div>
+            <button class="switch ${s.spring ? 'on' : ''}" data-act="toggle-spring" aria-label="Molle"></button>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Ripple Material</div><div class="d">Onda al tocco, stile Pixel</div></div>
+            <button class="switch ${s.ripple ? 'on' : ''}" data-act="toggle-ripple" aria-label="Ripple"></button>
+          </div>
+          <div class="settings-row">
+            <div class="grow"><div class="t">Vibrazione</div><div class="d">Feedback aptico sui tab</div></div>
+            <button class="switch ${s.aptica ? 'on' : ''}" data-act="toggle-aptica" aria-label="Vibrazione"></button>
+          </div>
+          <div class="settings-row">
+            <button class="btn ghost small" data-act="reset-aspetto">Ripristina aspetto consigliato</button>
+          </div>
+        </div>
+      </div>
+
       <div class="settings-group">
         <div class="label">Account</div>
         <div class="box">
@@ -68,10 +200,7 @@ function htmlImpostazioni() {
             </div>
           </div>
           ${profili.length > 1 ? `<div class="settings-row">
-            <div class="grow">
-              <div class="t">Profili</div>
-              <div class="d">Tocca per cambiare</div>
-            </div>
+            <div class="grow"><div class="t">Profili</div><div class="d">Tocca per cambiare</div></div>
           </div>
           <div style="padding:10px 15px 14px" class="rowflex">
             ${profili.map((p, i) => `<button class="chip ${s.profilo === i ? 'active' : ''}" data-act="profilo" data-i="${i}">${esc(p)}</button>`).join('')}
@@ -89,45 +218,6 @@ function htmlImpostazioni() {
               <button class="btn small ghost" data-act="export">Esporta</button>
               <button class="btn small ghost" data-act="reset-data" style="color:#FF6B6B">Reset demo</button>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="settings-group">
-        <div class="label">Tema</div>
-        <div class="box">
-          <div class="settings-row" style="display:block">
-            <div class="t" style="margin-bottom:9px">Modalità</div>
-            <div class="segmented">
-              ${['system', 'light', 'dark'].map((v) => `<button class="${s.theme === v ? 'on' : ''}" data-act="theme" data-v="${v}">${v === 'system' ? 'Sistema' : v === 'light' ? 'Chiaro' : 'Scuro'}</button>`).join('')}
-            </div>
-          </div>
-          <div class="settings-row" style="display:block">
-            <div class="t" style="margin-bottom:9px">Colore accento</div>
-            <div class="swatches">
-              ${ACCENTI.map((c) => `<button class="swatch ${s.accent.toUpperCase() === c.toUpperCase() ? 'on' : ''}" style="background:${c}" data-act="accent" data-color="${c}" aria-label="${c}"></button>`).join('')}
-              <label class="swatch custom" title="Personalizzato" style="background:conic-gradient(#ff3b30,#ffcc00,#34c759,#0a84ff,#bf5af2,#ff3b30)">
-                <input type="color" data-input="accent-custom" value="${esc(s.accent)}" />
-              </label>
-            </div>
-          </div>
-          <div class="settings-row" style="display:block">
-            <div class="t" style="margin-bottom:9px">Sfondo</div>
-            <div class="segmented">
-              ${[['aurora', 'Aurora'], ['tramonto', 'Tramonto'], ['mono', 'Mono'], ['neon', 'Neon'], ['ghiaccio', 'Ghiaccio']].map(([v, l]) => `<button class="${s.background === v ? 'on' : ''}" data-act="background" data-v="${v}">${l}</button>`).join('')}
-            </div>
-          </div>
-          <div class="settings-row" style="display:block">
-            <div class="rowflex"><div class="grow t">Dimensione testo</div><span class="muted tiny" id="font-label">${s.fontScale}%</span></div>
-            <input type="range" min="85" max="130" step="5" value="${s.fontScale}" data-input="font" />
-          </div>
-          <div class="settings-row">
-            <div class="grow"><div class="t">Animazioni</div><div class="d">Transizioni e bolle della barra</div></div>
-            <button class="switch ${s.animazioni ? 'on' : ''}" data-act="toggle-anim" aria-label="Animazioni"></button>
-          </div>
-          <div class="settings-row">
-            <div class="grow"><div class="t">Vibrazione</div><div class="d">Feedback aptico sui tab</div></div>
-            <button class="switch ${s.aptica ? 'on' : ''}" data-act="toggle-aptica" aria-label="Vibrazione"></button>
           </div>
         </div>
       </div>
@@ -185,17 +275,124 @@ function htmlImpostazioni() {
         <div class="label">Informazioni</div>
         <div class="box">
           <div class="settings-row" style="display:block">
-            <div class="t">glassUP 1.7 · web</div>
+            <div class="t">glassUP 2.0 · web</div>
             <div class="d">Dati aggiornati: ${dataAgg} · ${(DATA.voti || []).length} voti</div>
           </div>
           <div class="settings-row" style="display:block">
-            <div class="d" style="line-height:1.5">Progetto non ufficiale, non affiliato ad Argo Software. Le credenziali non vengono mai chieste né salvate: su Safari il login ad Argo non è tecnicamente possibile per via delle restrizioni del browser. I dati mostrati sono demo o importati da te.</div>
+            <div class="d" style="line-height:1.5">Progetto non ufficiale, non affiliato ad Argo Software. I dati restano sul dispositivo; le credenziali Argo passano solo dal Worker stateless che hai configurato e non vengono salvate.</div>
           </div>
           ${window._installPrompt ? `<div class="settings-row"><button class="btn" data-act="install-app">Installa sulla Home</button></div>` : ''}
         </div>
       </div>
     </div>
   `;
+}
+
+/* ---------------- Appunti / Wrapped ---------------- */
+
+function htmlNota(id) {
+  const n = (state.study?.notes || []).find((x) => x.id === id);
+  return `
+    ${sheetHead(n ? 'Appunto' : 'Nuovo appunto')}
+    <div class="sheet-body">
+      <input class="text-input" id="nota-titolo" placeholder="Titolo" maxlength="80" value="${esc(n?.titolo || '')}" />
+      <textarea class="text-input" id="nota-testo" rows="14" placeholder="Scrivi o incolla il testo…" style="margin-top:10px;line-height:1.6">${esc(n?.testo || '')}</textarea>
+      <div class="rowflex" style="margin-top:12px">
+        <button class="btn" data-act="nota-save">Salva</button>
+        ${n ? `<button class="btn ghost" data-act="nota-del" data-id="${esc(n.id)}" style="color:#FF6B6B">Elimina</button>` : ''}
+      </div>
+      <div class="disclaimer" style="margin-top:12px">Salvato in locale. Nessun upload.</div>
+    </div>
+  `;
+}
+
+function htmlWrapped() {
+  const w = datiWrapped();
+  const media = w.media == null ? '—' : fmt(w.media);
+  return `
+    ${sheetHead('GlassUP Wrapped')}
+    <div class="wrapped">
+      <div class="wr-bg"></div>
+      <div class="wr-kicker">IL TUO PERIODO</div>
+      <div class="wr-big"><span>${media}</span><small>media</small></div>
+      <div class="wr-line">${esc(w.migliore?.materia?.nome || '—')} è la materia che ti ama di più${w.migliore?.media != null ? ` (${fmt(w.migliore.media)})` : ''}</div>
+      <div class="wr-grid">
+        <div><b>${w.voti}</b><span>voti</span></div>
+        <div><b>${w.materie}</b><span>materie</span></div>
+        <div><b>${w.dieci}</b><span>dieci</span></div>
+        <div><b>${w.insuff}</b><span>insuff.</span></div>
+      </div>
+      <div class="wr-grid">
+        <div><b>${w.carte}</b><span>carte</span></div>
+        <div><b>${w.focus}</b><span>min focus</span></div>
+        <div><b>${w.punti}</b><span>punti</span></div>
+        <div><b>${w.streak}🔥</b><span>serie</span></div>
+      </div>
+      <div class="wr-foot">Livello ${w.livello} · glassUP 2.0</div>
+      <div class="rowflex" style="margin-top:16px">
+        <button class="btn" data-act="wrapped-save">Salva immagine</button>
+        <button class="btn ghost" data-act="close-overlay">Chiudi</button>
+      </div>
+    </div>
+  `;
+}
+
+function salvaWrapped() {
+  const w = datiWrapped();
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1350;
+  const g = c.getContext('2d');
+  const acc = state.settings.accent || '#FA2D48';
+  const grad = g.createLinearGradient(0, 0, 1080, 1350);
+  grad.addColorStop(0, '#12060b');
+  grad.addColorStop(0.55, '#1a0a12');
+  grad.addColorStop(1, '#050507');
+  g.fillStyle = grad; g.fillRect(0, 0, 1080, 1350);
+  const glow = g.createRadialGradient(820, 120, 20, 820, 120, 720);
+  glow.addColorStop(0, acc + '66');
+  glow.addColorStop(1, 'transparent');
+  g.fillStyle = glow; g.fillRect(0, 0, 1080, 1350);
+
+  g.fillStyle = 'rgba(255,255,255,.55)';
+  g.font = '600 34px -apple-system, Segoe UI, Roboto, sans-serif';
+  g.fillText('IL TUO PERIODO', 90, 150);
+  g.fillStyle = '#fff';
+  g.font = '800 200px -apple-system, Segoe UI, Roboto, sans-serif';
+  g.fillText(w.media == null ? '—' : fmt(w.media), 84, 360);
+  g.font = '600 40px -apple-system, Segoe UI, Roboto, sans-serif';
+  g.fillStyle = 'rgba(255,255,255,.7)';
+  g.fillText('media', 90, 410);
+
+  const righe = [
+    ['Voti', w.voti], ['Materie', w.materie], ['Dieci', w.dieci], ['Insufficienze', w.insuff],
+    ['Carte aperte', w.carte], ['Minuti di focus', w.focus], ['Punti', w.punti], ['Serie giorni', w.streak],
+  ];
+  let y = 560;
+  righe.forEach(([k, v], i) => {
+    g.fillStyle = 'rgba(255,255,255,.08)';
+    g.beginPath(); g.roundRect(90, y - 46, 900, 92, 26); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.62)';
+    g.font = '600 34px -apple-system, Segoe UI, Roboto, sans-serif';
+    g.fillText(k, 130, y + 10);
+    g.fillStyle = '#fff';
+    g.font = '800 40px -apple-system, Segoe UI, Roboto, sans-serif';
+    g.textAlign = 'right';
+    g.fillText(String(v), 950, y + 12);
+    g.textAlign = 'left';
+    y += i === 3 ? 122 : 104;
+  });
+  g.fillStyle = acc;
+  g.font = '800 38px -apple-system, Segoe UI, Roboto, sans-serif';
+  g.fillText('glassUP', 90, 1250);
+  g.fillStyle = 'rgba(255,255,255,.45)';
+  g.font = '500 28px -apple-system, Segoe UI, Roboto, sans-serif';
+  g.fillText(`Livello ${w.livello} · ${esc(w.migliore?.materia?.nome || '')}`, 90, 1298);
+
+  const a = document.createElement('a');
+  a.href = c.toDataURL('image/png');
+  a.download = 'glassUP-wrapped.png';
+  a.click();
+  toast('Wrapped salvato');
 }
 
 /* ---------------- Strumenti ---------------- */
@@ -483,15 +680,23 @@ function avviaFocusTimer() {
 function aggiornaFocusUI() {
   const f = state.focus;
   if (!f) return;
-  const clock = $('#focus-clock');
-  if (!clock) return;
   const min = Math.floor(f.rimanente / 60);
   const sec = f.rimanente % 60;
-  clock.textContent = `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-  const R = 112, C = 2 * Math.PI * R;
+  const testo = `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  const clock = $('#focus-clock');
+  if (clock) clock.textContent = testo;
+  const studioClock = $('#studio-clock');
+  if (studioClock) studioClock.textContent = testo;
   const pct = 1 - f.rimanente / (f.durata * 60);
+  const R = 112, C = 2 * Math.PI * R;
   const ring = $('#focus-ring-fill');
   if (ring) ring.setAttribute('stroke-dashoffset', String(C * (1 - pct)));
+  const ring2 = $('#studio-ring');
+  if (ring2) {
+    const R2 = 54, C2 = 2 * Math.PI * R2;
+    ring2.setAttribute('stroke-dashoffset', String(C2 * (1 - pct)));
+  }
+  if (typeof aggiornaMiniPlayer === 'function') aggiornaMiniPlayer();
 }
 
 function completaFocus() {
@@ -505,11 +710,14 @@ function completaFocus() {
   if (state.progress.ultimoFocus === ieri) state.progress.focusStreak = (state.progress.focusStreak || 0) + 1;
   else if (state.progress.ultimoFocus !== oggi) state.progress.focusStreak = 1;
   state.progress.ultimoFocus = oggi;
+  aggiungiPunti(Math.max(10, f.durata), 'Sessione di studio');
   saveState();
   if (focusTimer) { clearInterval(focusTimer); focusTimer = null; }
   confetti();
-  toast(`Sessione completata · +${f.durata * 2} XP`);
+  toast(`Sessione completata · +${f.durata * 2} XP · +${Math.max(10, f.durata)} punti`);
   renderOverlay();
+  if (typeof aggiornaMiniPlayer === 'function') aggiornaMiniPlayer();
+  if (state.tab === 4) renderStudio();
   aggiornaBadgeBuste();
 }
 

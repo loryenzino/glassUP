@@ -1,11 +1,11 @@
 /* glassUP Web — bootstrap, navigazione, eventi e interazioni. */
 
 (function () {
-  const TAB_HASH = { scopri: 0, voti: 1, buste: 2, tutto: 3, cerca: 4 };
+  const TAB_HASH = { scopri: 0, voti: 1, buste: 2, tutto: 3, studio: 4, cerca: 5 };
   let toastTimer = null;
   let dragMoved = false;
 
-  /* ---------------- Aspetto ---------------- */
+  /* ---------------- Aspetto / design system ---------------- */
 
   function isDark() {
     const t = state.settings.theme;
@@ -14,40 +14,116 @@
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
-  function applicaTema() {
-    const dark = isDark();
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#050507' : '#F4F4F7');
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+  let batteriaAuto = false;
+
+  function prestazioniForzate() {
+    const p = state.settings.performance;
+    if (p === 'on') return true;
+    if (p === 'off') return false;
+    if (!state.settings.animazioni) return true;
+    return batteriaAuto;
   }
 
   function hexToRgb(hex) {
-    const h = hex.replace('#', '');
+    const h = String(hex || '#FA2D48').replace('#', '');
     const s = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
     return {
-      r: parseInt(s.slice(0, 2), 16),
-      g: parseInt(s.slice(2, 4), 16),
-      b: parseInt(s.slice(4, 6), 16),
+      r: parseInt(s.slice(0, 2), 16) || 250,
+      g: parseInt(s.slice(2, 4), 16) || 45,
+      b: parseInt(s.slice(4, 6), 16) || 72,
     };
   }
 
-  function applicaAccento() {
-    const hex = state.settings.accent || '#FA2D48';
-    const { r, g, b } = hexToRgb(hex);
-    const root = document.documentElement.style;
-    root.setProperty('--accent', hex);
-    root.setProperty('--accent-soft', `rgba(${r},${g},${b},0.16)`);
+  function applicaAspetto() {
+    const s = state.settings;
+    const dark = isDark();
+    const root = document.documentElement;
+    root.dataset.theme = dark ? 'dark' : 'light';
+    root.dataset.preset = s.preset === 'google' ? 'google' : 'apple';
+    root.dataset.labels = s.labels || 'always';
+    root.dataset.amoled = s.amoled ? 'true' : 'false';
+    root.dataset.perf = prestazioniForzate() ? 'on' : 'off';
+
+    const { r, g, b } = hexToRgb(s.accent);
+    root.style.setProperty('--accent', s.accent || '#FA2D48');
+    root.style.setProperty('--accent-soft', `rgba(${r},${g},${b},0.16)`);
     const luminanza = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    root.setProperty('--on-accent', luminanza > 0.65 ? '#0A0A0C' : '#FFFFFF');
+    root.style.setProperty('--on-accent', luminanza > 0.65 ? '#0A0A0C' : '#FFFFFF');
+
+    const alpha = clamp((s.opacity ?? 62) / 100, 0.18, 0.99);
+    const glass = clamp((s.glass ?? 70) / 100, 0, 1);
+    const amoled = !!(s.amoled && dark);
+    const base = dark ? (amoled ? [0, 0, 0] : [24, 24, 28]) : [255, 255, 255];
+    const mix = amoled ? 0 : glass * 0.16;
+    const bg = [
+      Math.round(base[0] * (1 - mix) + r * mix),
+      Math.round(base[1] * (1 - mix) + g * mix),
+      Math.round(base[2] * (1 - mix) + b * mix),
+    ];
+    root.style.setProperty('--ui-blur', `${Math.round(s.blur ?? 26)}px`);
+    root.style.setProperty('--ui-glass', glass.toFixed(2));
+    root.style.setProperty('--ui-radius', `${Math.round(s.radius ?? 20)}px`);
+    root.style.setProperty('--ui-density', (clamp(s.density ?? 100, 80, 120) / 100).toFixed(2));
+    root.style.setProperty('--ui-icon', `${Math.round(s.iconSize ?? 23)}px`);
+    root.style.setProperty('--glass-bg', `rgba(${bg[0]},${bg[1]},${bg[2]},${(amoled ? Math.max(alpha, 0.72) : alpha).toFixed(2)})`);
+    root.style.setProperty('--glass-border', s.refract ? `rgba(255,255,255,${(0.08 + glass * 0.14).toFixed(2)})` : (dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)'));
+    root.style.setProperty('--glass-hi', s.refract ? `rgba(255,255,255,${(0.24 + glass * 0.36).toFixed(2)})` : 'transparent');
+    root.style.setProperty('--spring', s.spring && !prestazioniForzate() ? 'cubic-bezier(0.22, 1.35, 0.36, 1)' : 'cubic-bezier(0.2, 0.8, 0.2, 1)');
+    root.style.setProperty('--font-scale', String((s.fontScale || 100) / 100));
+
+    document.body.dataset.bg = s.background || 'aurora';
+    document.body.classList.toggle('has-mini', !!state.focus?.running || !!lofiState.playing);
+
+    requestAnimationFrame(() => window.aggiornaLenteTab?.(state.tab || 0));
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? (s.amoled ? '#000000' : '#050507') : '#F4F4F7');
+
+    applicaIconaApp();
   }
 
-  function applicaSfondo() {
-    document.body.dataset.bg = state.settings.background || 'aurora';
+  function applicaTema() { applicaAspetto(); }
+  function applicaAccento() { applicaAspetto(); }
+  function applicaSfondo() { applicaAspetto(); }
+  function applicaFont() { applicaAspetto(); }
+
+  /* ---------------- Icona app dinamica ---------------- */
+
+  const ICONE_APP = {
+    default: ['#FA2D48', '#7A1030', '#FFFFFF'],
+    mono: ['#F5F5F7', '#C9C9CE', '#0A0A0C'],
+    sunset: ['#FF9F0A', '#FF375F', '#FFFFFF'],
+    mint: ['#34D399', '#0A84FF', '#04231A'],
+  };
+
+  function svgIconaApp(variant = 'default', custom = '') {
+    if (variant === 'custom' && custom) return custom;
+    const [a, b, fg] = ICONE_APP[variant] || ICONE_APP.default;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/>
+        </linearGradient>
+        <radialGradient id="s" cx="30%" cy="18%" r="70%">
+          <stop offset="0" stop-color="rgba(255,255,255,.55)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/>
+        </radialGradient>
+      </defs>
+      <rect width="512" height="512" rx="118" fill="url(#g)"/>
+      <rect width="512" height="512" rx="118" fill="url(#s)"/>
+      <path d="M150 352c0-96 44-176 106-176s106 80 106 176" fill="none" stroke="${fg}" stroke-width="34" stroke-linecap="round" opacity=".92"/>
+      <circle cx="256" cy="176" r="30" fill="${fg}" opacity=".95"/>
+      <text x="256" y="392" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="86" font-weight="800" fill="${fg}" text-anchor="middle">g</text>
+    </svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  function applicaFont() {
-    document.documentElement.style.setProperty('--font-scale', String((state.settings.fontScale || 100) / 100));
+  function applicaIconaApp() {
+    const href = svgIconaApp(state.settings.iconVariant || 'default', state.settings.iconCustom || '');
+    document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((l) => l.setAttribute('href', href));
   }
+
 
   function haptic() {
     if (state.settings.aptica && navigator.vibrate) navigator.vibrate(8);
@@ -91,34 +167,93 @@
   /* ---------------- Tab bar ---------------- */
 
   function inizializzaTabbar() {
-    const bar = document.getElementById('tabbar');
+    const shell = document.getElementById('bar-shell');
     const tabs = document.getElementById('tabs');
-    if (!bar || !tabs) return;
+    const lens = document.getElementById('glass-lens');
+    if (!shell || !tabs || !lens) return;
 
+    let centri = [];
     let drag = null;
+    let hotIdx = -1;
 
-    bar.addEventListener('pointerdown', (e) => {
-      drag = { x: e.clientX, id: e.pointerId };
+    const misura = () => {
+      centri = [...tabs.children].map((t) => t.offsetLeft + t.offsetWidth / 2);
+    };
+
+    const posiziona = (i, animato = true) => {
+      if (!centri.length) misura();
+      const x = centri[Math.max(0, Math.min(centri.length - 1, i))] || 0;
+      if (!animato) lens.style.setProperty('--lx', `${x}px`);
+      else lens.style.setProperty('--lx', `${x}px`);
+    };
+
+    window.aggiornaLenteTab = (i) => posiziona(i);
+    window.misuraTabbar = () => { misura(); posiziona(state.tab || 0); };
+
+    const evidenzia = (idx) => {
+      if (idx === hotIdx) return;
+      hotIdx = idx;
+      [...tabs.children].forEach((t, k) => t.classList.toggle('hot', k === idx));
+    };
+
+    const indicePiuVicino = (x) => {
+      let best = 0;
+      let dist = Infinity;
+      centri.forEach((c, i) => {
+        const d = Math.abs(c - x);
+        if (d < dist) { dist = d; best = i; }
+      });
+      return best;
+    };
+
+    shell.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (!centri.length) misura();
+      const startLx = centri[state.tab || 0] || 0;
+      drag = { id: e.pointerId, x0: e.clientX, lx: startLx, mosso: false, idx: state.tab || 0 };
     });
 
-    bar.addEventListener('pointermove', (e) => {
+    shell.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x;
-      const soglia = bar.clientWidth / 5 * 0.55;
-      if (Math.abs(dx) < soglia) return;
-      const dir = dx > 0 ? 1 : -1;
-      const nuovo = Math.max(0, Math.min(4, state.tab + dir));
-      if (nuovo !== state.tab) {
-        dragMoved = true;
-        drag.x = e.clientX;
-        mostraTab(nuovo);
+      const dx = e.clientX - drag.x0;
+      if (!drag.mosso && Math.abs(dx) < 6) return;
+      if (!drag.mosso) {
+        drag.mosso = true;
+        shell.classList.add('dragging');
+        try { shell.setPointerCapture(drag.id); } catch {}
+      }
+      const min = centri[0] || 0;
+      const max = centri[centri.length - 1] || 0;
+      const x = Math.max(min, Math.min(max, drag.lx + dx));
+      lens.style.setProperty('--lx', `${x.toFixed(1)}px`);
+      const idx = indicePiuVicino(x);
+      if (idx !== drag.idx) {
+        drag.idx = idx;
+        evidenzia(idx);
         haptic();
       }
     });
 
-    const fine = () => { drag = null; };
-    bar.addEventListener('pointerup', fine);
-    bar.addEventListener('pointercancel', fine);
+    const fine = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      const d = drag;
+      drag = null;
+      if (!d.mosso) return;
+      dragMoved = true;
+      setTimeout(() => { dragMoved = false; }, 280);
+      shell.classList.remove('dragging');
+      shell.classList.add('snapping');
+      posiziona(d.idx);
+      evidenzia(-1);
+      hotIdx = -1;
+      setTimeout(() => shell.classList.remove('snapping'), 460);
+      if (d.idx !== state.tab) {
+        mostraTab(d.idx);
+        haptic();
+      }
+    };
+    shell.addEventListener('pointerup', fine);
+    shell.addEventListener('pointercancel', fine);
 
     tabs.addEventListener('click', (e) => {
       const btn = e.target.closest('.tab');
@@ -129,9 +264,44 @@
         e.stopPropagation();
         return;
       }
+      const i = Number(btn.dataset.tab);
+      if (i === state.tab) { haptic(); return; }
       haptic();
-      mostraTab(Number(btn.dataset.tab));
+      mostraTab(i);
     }, true);
+
+    window.addEventListener('resize', () => {
+      misura();
+      posiziona(state.tab || 0);
+    }, { passive: true });
+
+    document.fonts?.ready?.then(() => { misura(); posiziona(state.tab || 0); }).catch(() => {});
+
+    misura();
+    posiziona(state.tab || 0);
+    setTimeout(() => { misura(); posiziona(state.tab || 0); }, 400);
+  }
+
+  /* ---------------- Ripple Material ---------------- */
+
+  function inizializzaRipple() {
+    document.addEventListener('pointerdown', (e) => {
+      if (!state.settings.ripple) return;
+      const el = e.target.closest('button, .row-btn, .shortcut, .lofi-card, .book-card');
+      if (!el || el.disabled) return;
+      const rect = el.getBoundingClientRect();
+      const d = Math.max(rect.width, rect.height);
+      const span = document.createElement('span');
+      span.className = 'rip';
+      span.style.width = span.style.height = `${d}px`;
+      span.style.left = `${e.clientX - rect.left}px`;
+      span.style.top = `${e.clientY - rect.top}px`;
+      const pos = getComputedStyle(el).position;
+      if (pos === 'static') el.style.position = 'relative';
+      el.style.overflow = 'hidden';
+      el.appendChild(span);
+      setTimeout(() => span.remove(), 600);
+    }, { passive: true });
   }
 
   /* ---------------- Azioni ---------------- */
@@ -150,6 +320,39 @@
       });
       document.body.appendChild(inp);
     }
+    inp.click();
+  }
+
+  function installaIconaCustom() {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/png,image/webp,image/svg+xml,image/jpeg';
+    inp.addEventListener('change', () => {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      if (file.size > 2.5 * 1024 * 1024) { toast('Immagine troppo grande (max 2,5 MB)'); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.settings.iconCustom = String(reader.result || '');
+        state.settings.iconVariant = 'custom';
+        saveState();
+        applicaAspetto();
+        renderOverlay();
+        toast('Icona aggiornata · rimuovi e riaggiungi dalla Home');
+      };
+      reader.readAsDataURL(file);
+    });
+    inp.click();
+  }
+
+  function installaNotaInput() {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'text/plain,.txt,.md,.markdown,text/markdown';
+    inp.addEventListener('change', () => {
+      const file = inp.files && inp.files[0];
+      if (file) importaAppunto(file);
+    });
     inp.click();
   }
 
@@ -408,7 +611,11 @@
         break;
       case 'toggle-anim':
         state.settings.animazioni = !state.settings.animazioni;
-        saveState(); renderOverlay();
+        saveState(); applicaAspetto(); renderOverlay();
+        break;
+      case 'toggle-spring':
+        state.settings.spring = !state.settings.spring;
+        saveState(); applicaAspetto(); renderOverlay();
         break;
       case 'toggle-aptica':
         state.settings.aptica = !state.settings.aptica;
@@ -535,6 +742,8 @@
         state.focus = { durata: Number(el.dataset.v), rimanente: Number(el.dataset.v) * 60, running: false, fatto: false };
         state._focusPremiato = false;
         renderOverlay();
+        aggiornaMiniPlayer();
+        if (state.tab === 4) renderStudio();
         break;
       case 'focus-toggle': {
         const f = state.focus || (state.focus = { durata: 25, rimanente: 25 * 60, running: false, fatto: false });
@@ -546,6 +755,8 @@
           f.running = false;
         }
         renderOverlay();
+        aggiornaMiniPlayer();
+        if (state.tab === 4) renderStudio();
         break;
       }
       case 'focus-reset':
@@ -553,6 +764,8 @@
         state._focusPremiato = false;
         fermaFocusSeNecessario();
         renderOverlay();
+        aggiornaMiniPlayer();
+        if (state.tab === 4) renderStudio();
         break;
       case 'pres-filtro':
         state.presFiltro = el.dataset.v;
@@ -597,6 +810,91 @@
       case 'reveal-skip': apriTutteRimanenti(); break;
       case 'reveal-summary': mostraRiepilogo(); break;
       case 'reveal-close': chiudiReveal(); break;
+      /* ---- Design system ---- */
+      case 'preset':
+        applicaPresetValori(el.dataset.v);
+        applicaAspetto();
+        renderOverlay();
+        toast(el.dataset.v === 'google' ? 'Stile Pixel attivato' : 'Stile Liquid Glass attivato');
+        break;
+      case 'toggle-refract':
+        state.settings.refract = !state.settings.refract;
+        saveState(); applicaAspetto(); renderOverlay();
+        break;
+      case 'toggle-amoled':
+        state.settings.amoled = !state.settings.amoled;
+        saveState(); applicaAspetto(); renderOverlay();
+        break;
+      case 'toggle-ripple':
+        state.settings.ripple = !state.settings.ripple;
+        saveState(); renderOverlay();
+        break;
+      case 'performance':
+        state.settings.performance = el.dataset.v;
+        saveState(); applicaAspetto(); renderOverlay();
+        toast(el.dataset.v === 'auto' ? 'Prestazioni automatiche' : el.dataset.v === 'on' ? 'Modalità prestazioni' : 'Qualità massima');
+        break;
+      case 'icon-variant':
+        state.settings.iconVariant = el.dataset.v;
+        saveState(); applicaAspetto(); renderOverlay();
+        break;
+      case 'icon-upload':
+        installaIconaCustom();
+        break;
+      case 'reset-aspetto':
+        applicaPresetValori(state.settings.preset === 'google' ? 'google' : 'apple');
+        state.settings.background = 'aurora';
+        state.settings.fontScale = 100;
+        state.settings.amoled = false;
+        state.settings.performance = 'auto';
+        state.settings.iconVariant = 'default';
+        state.settings.iconCustom = '';
+        saveState(); applicaAspetto(); renderOverlay();
+        toast('Aspetto ripristinato');
+        break;
+      /* ---- Studio ---- */
+      case 'go-studio': mostraTab(4); break;
+      case 'studio-tab':
+        state.studioTab = el.dataset.v || 'focus';
+        renderStudio();
+        break;
+      case 'wrapped': openOverlay('wrapped'); break;
+      case 'wrapped-save': salvaWrapped(); break;
+      case 'labels':
+        state.settings.labels = el.dataset.v;
+        saveState(); applicaAspetto(); renderOverlay();
+        break;
+      case 'lofi-play':
+        toggleLofi(el.dataset.v);
+        break;
+      case 'lofi-toggle':
+        toggleLofi();
+        break;
+      case 'planner-add': aggiungiPlanner(); break;
+      case 'planner-toggle': togglePlanner(el.dataset.id); break;
+      case 'planner-del': rimuoviPlanner(el.dataset.id); break;
+      case 'nota-new': apriNota(null); break;
+      case 'nota-open': apriNota(el.dataset.id); break;
+      case 'nota-save': salvaNota(); break;
+      case 'nota-del': rimuoviNota(el.dataset.id); break;
+      case 'nota-import': installaNotaInput(); break;
+      case 'goal-add': aggiungiObiettivoStudio(); break;
+      case 'goal-avanza': avanzaObiettivo(el.dataset.id); break;
+      case 'goal-del': rimuoviObiettivo(el.dataset.id); break;
+      case 'lavagna-colore': cambiaStrumentoLavagna(el.dataset.c); break;
+      case 'lavagna-pulisci': pulisciLavagna(); break;
+      case 'lavagna-export': esportaLavagna(); break;
+      case 'ai-save':
+        setAiKey(($('#ai-key')?.value || '').trim());
+        toast('Chiave salvata sul dispositivo');
+        break;
+      case 'ai-ask': chiediAi(); break;
+      case 'reward': {
+        const res = riscattaRicompensa(el.dataset.id);
+        toast(res.msg);
+        if (res.ok) { applicaAspetto(); renderStudio(); }
+        break;
+      }
       default:
         break;
     }
@@ -682,6 +980,19 @@
         state.settings.accent = inp.value;
         applicaAccento();
         saveState();
+      } else if (['glass', 'blur', 'opacity', 'radius', 'density', 'icon-size'].includes(field)) {
+        const chiave = field === 'icon-size' ? 'iconSize' : field;
+        state.settings[chiave] = Number(inp.value);
+        applicaAspetto();
+        const l = document.getElementById(`${field}-label`);
+        if (l) l.textContent = field === 'icon-size' ? `${inp.value}px` : field === 'blur' ? `${inp.value}px` : `${inp.value}%`;
+        saveStateDebounced();
+      } else if (field === 'lofi-vol') {
+        impostaVolumeLofi(inp.value);
+        const l = document.getElementById('lofi-vol-label');
+        if (l) l.textContent = `${inp.value}%`;
+      } else if (field === 'lavagna-spessore') {
+        cambiaStrumentoLavagna(null, inp.value);
       }
     });
 
@@ -743,15 +1054,29 @@
 
   /* ---------------- Avvio ---------------- */
 
+  async function avviaBatteriaAuto() {
+    try {
+      if (!navigator.getBattery) return;
+      const b = await navigator.getBattery();
+      const aggiorna = () => {
+        const prima = batteriaAuto;
+        batteriaAuto = b.level <= 0.2 && !b.charging;
+        if (prima !== batteriaAuto) { applicaAspetto(); if (state.overlay === 'settings') renderOverlay(); }
+      };
+      aggiorna();
+      b.addEventListener('levelchange', aggiorna);
+      b.addEventListener('chargingchange', aggiorna);
+    } catch {}
+  }
+
   function init() {
-    applicaTema();
-    applicaAccento();
-    applicaSfondo();
-    applicaFont();
-    renderScreens();
-    aggiornaBadgeBuste();
+    applicaAspetto();
     inizializzaTabbar();
     collegaEventi();
+    inizializzaRipple();
+    aggiornaMiniPlayer();
+    aggiornaBadgeBuste();
+    avviaBatteriaAuto();
 
     const h = location.hash.slice(1);
     mostraTab(TAB_HASH[h] ?? 0);
@@ -761,10 +1086,15 @@
     }
   }
 
-  /* Utility condivise con overlays.js */
+  /* Utility condivise con overlays.js e study.js */
   window.toast = toast;
   window.haptic = haptic;
   window.confetti = confetti;
+  window.aggiornaMiniPlayer = aggiornaMiniPlayer;
+  window.aggiornaAspetto = applicaAspetto;
+  window.applicaAspetto = applicaAspetto;
+  window.svgIconaApp = svgIconaApp;
+  window.prestazioniForzate = prestazioniForzate;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
