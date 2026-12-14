@@ -41,6 +41,7 @@ function renderOverlay() {
   else if (k === 'focus') el.innerHTML = htmlFocus();
   else if (k === 'attendance') el.innerHTML = htmlPresenze();
   else if (k === 'dati') el.innerHTML = htmlDati();
+  else if (k === 'calendario') el.innerHTML = htmlCalendario();
   else if (k === 'events') el.innerHTML = htmlEventi();
   else if (k === 'board') el.innerHTML = htmlBacheca();
   else if (k === 'subject') el.innerHTML = htmlMateria(state.overlayParam);
@@ -80,7 +81,17 @@ function htmlImpostazioni() {
           <button class="preset-card ${s.preset === 'google' ? 'on' : ''}" data-act="preset" data-v="google">
             <span class="preset-preview google"><i></i><i></i><i></i><i></i></span>
             <span class="preset-name">Material 3</span>
-            <span class="preset-desc">Toni pieni, pillole Pixel</span>
+            <span class="preset-desc">Expressive, toni pieni</span>
+          </button>
+          <button class="preset-card ${s.preset === 'oneui' ? 'on' : ''}" data-act="preset" data-v="oneui">
+            <span class="preset-preview oneui"><i></i><i></i><i></i><i></i></span>
+            <span class="preset-name">One UI</span>
+            <span class="preset-desc">Squircle, toni freddi</span>
+          </button>
+          <button class="preset-card ${s.preset === 'frosted' ? 'on' : ''}" data-act="preset" data-v="frosted">
+            <span class="preset-preview frosted"><i></i><i></i><i></i><i></i></span>
+            <span class="preset-name">Frosted</span>
+            <span class="preset-desc">Vetro spesso e lucido</span>
           </button>
         </div>
       </div>
@@ -277,7 +288,7 @@ function htmlImpostazioni() {
         <div class="label">Informazioni</div>
         <div class="box">
           <div class="settings-row" style="display:block">
-            <div class="t">glassUP 2.1 · web</div>
+            <div class="t">glassUP 2.2 · web</div>
             <div class="d">Dati aggiornati: ${dataAgg} · ${(DATA.voti || []).length} voti</div>
           </div>
           <div class="settings-row" style="display:block">
@@ -330,7 +341,7 @@ function htmlWrapped() {
         <div><b>${w.punti}</b><span>punti</span></div>
         <div><b>${w.streak}🔥</b><span>serie</span></div>
       </div>
-      <div class="wr-foot">Livello ${w.livello} · glassUP 2.1</div>
+      <div class="wr-foot">Livello ${w.livello} · glassUP 2.2</div>
       <div class="rowflex" style="margin-top:16px">
         <button class="btn" data-act="wrapped-save">Salva immagine</button>
         <button class="btn ghost" data-act="close-overlay">Chiudi</button>
@@ -729,6 +740,89 @@ function fermaFocusSeNecessario() {
   if (focusTimer) { clearInterval(focusTimer); focusTimer = null; }
 }
 
+/* ---------------- Calendario mensile ---------------- */
+
+function calIso(anno, mese, giorno) {
+  return `${anno}-${String(mese).padStart(2, '0')}-${String(giorno).padStart(2, '0')}`;
+}
+
+function eventiDelGiorno(iso) {
+  const out = [];
+  (DATA.eventi || []).filter((e) => e.data === iso).forEach((e) => out.push({
+    tipo: 'evento', titolo: e.titolo || 'Evento',
+    sub: [e.tipo, e.materia].filter(Boolean).join(' · ') || 'Evento',
+    colore: '#0A84FF',
+  }));
+  (DATA.compiti || []).filter((c) => c.consegna === iso).forEach((c) => out.push({
+    tipo: 'compito', titolo: c.testo || 'Compito', sub: c.materia || 'Consegna', colore: '#FF9F0A',
+  }));
+  (DATA.voti || []).filter((v) => v.data === iso).forEach((v) => out.push({
+    tipo: 'voto', titolo: `${v.desMateria} · ${votoVisibile(v)}`, sub: v.prova || 'Prova',
+    colore: '#30D158', act: 'reveal', key: chiaveCarta(v),
+  }));
+  (DATA.presenze || []).filter((p) => p.data === iso).forEach((p) => out.push({
+    tipo: 'presenza', titolo: p.tipo,
+    sub: p.nota || (p.giustificata ? 'giustificata' : 'da giustificare'), colore: '#BF5AF2',
+  }));
+  (state.study?.planner || []).filter((p) => p.data === iso).forEach((p) => out.push({
+    tipo: 'studio', titolo: p.titolo || 'Impegno', sub: p.fatto ? 'fatto' : 'da fare', colore: '#FF375F',
+  }));
+  return out;
+}
+
+function calSpostaMese(delta) {
+  const mese = state.calMese || oggiISO().slice(0, 7);
+  const [a, m] = mese.split('-').map(Number);
+  const d = new Date(a, m - 1 + delta, 1);
+  state.calMese = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  renderOverlay();
+}
+
+function htmlCalendario() {
+  const oggi = oggiISO();
+  const mese = state.calMese || oggi.slice(0, 7);
+  const [anno, mm] = mese.split('-').map(Number);
+  const primo = new Date(anno, mm - 1, 1);
+  const offset = (primo.getDay() + 6) % 7;
+  const giorniMese = new Date(anno, mm, 0).getDate();
+  const celle = [];
+  for (let i = 0; i < offset; i++) celle.push('<span class="gcal-cell gcal-vuota"></span>');
+  for (let g = 1; g <= giorniMese; g++) {
+    const iso = calIso(anno, mm, g);
+    const tipi = [...new Set(eventiDelGiorno(iso).map((x) => x.tipo))];
+    celle.push(`<button class="gcal-cell ${iso === oggi ? 'gcal-oggi' : ''} ${iso === (state.calGiorno || oggi) ? 'gcal-sel' : ''}" data-act="cal-giorno" data-d="${iso}">
+      <span class="gcal-num">${g}</span>
+      <span class="gcal-dots">${tipi.map((t) => `<i class="gcal-${t}"></i>`).join('')}</span>
+    </button>`);
+  }
+  const giorno = state.calGiorno || oggi;
+  const lista = eventiDelGiorno(giorno);
+  return `
+    ${sheetHead('Calendario')}
+    <div class="sheet-body">
+      <div class="sheet-title">Calendario</div>
+      <div class="sheet-sub">Eventi, compiti, voti, presenze e impegni di studio in un unico mese.</div>
+      <div class="gcal-top">
+        <button class="icon-btn" data-act="cal-prev" aria-label="Mese precedente">${icona('back')}</button>
+        <div class="gcal-mese">${esc(primo.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }))}</div>
+        <button class="icon-btn" data-act="cal-next" aria-label="Mese successivo">${icona('chev')}</button>
+      </div>
+      <button class="btn small ghost" data-act="cal-oggi" style="margin:0 0 10px">Vai a oggi</button>
+      <div class="gcal-week">${['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}</div>
+      <div class="gcal-grid">${celle.join('')}</div>
+      <div class="section-head" style="margin-top:20px"><h2>${esc(fmtDataLunga(giorno))}</h2><span class="muted tiny">${lista.length}</span></div>
+      <div class="list-card" style="margin:0">
+        ${lista.length ? lista.map((x) => `<div class="row" ${x.act ? `data-act="${x.act}" data-key="${esc(x.key)}"` : ''}>
+          <span class="gcal-marker" style="background:${x.colore}"></span>
+          <div class="grow"><div class="title">${esc(x.titolo)}</div><div class="sub">${esc(x.tipo)} · ${esc(x.sub)}</div></div>
+        </div>`).join('') : `<div class="row"><div class="grow"><div class="sub">Nessun impegno in questo giorno.</div></div></div>`}
+      </div>
+      <button class="btn small" data-act="cal-add" style="width:100%;margin-top:14px">+ Aggiungi evento il ${esc(fmtData(giorno))}</button>
+      <p class="muted tiny" style="margin:12px 2px 0;line-height:1.5">Tocca un giorno per vedere il dettaglio. I puntini mostrano i tipi di voce presenti.</p>
+    </div>
+  `;
+}
+
 /* ---------------- I miei dati (inserimento manuale) ---------------- */
 
 const DATI_TABS = [
@@ -884,7 +978,7 @@ function htmlDatiEventi() {
       <div class="field-label">Nuovo evento</div>
       <input class="text-input" id="dato-evento-titolo" maxlength="80" placeholder="Titolo (es. Uscita al museo)" />
       <div class="rowflex" style="margin-top:8px;gap:8px;flex-wrap:wrap">
-        <input class="text-input" id="dato-evento-data" type="date" value="${oggiISO()}" style="flex:1;min-width:130px;width:auto" />
+        <input class="text-input" id="dato-evento-data" type="date" value="${state.datiEventoData || oggiISO()}" style="flex:1;min-width:130px;width:auto" />
         <select class="select" id="dato-evento-tipo" style="flex:1;min-width:112px">
           ${tipi.map((t) => `<option value="${t}">${t}</option>`).join('')}
         </select>
@@ -1003,12 +1097,21 @@ function aggiungiCompitoManuale() {
 function aggiungiEventoManuale() {
   const titolo = (document.getElementById('dato-evento-titolo')?.value || '').trim();
   if (!titolo) { toast('Scrivi il titolo dell’evento'); return; }
-  const data = document.getElementById('dato-evento-data')?.value || oggiISO();
+  const data = document.getElementById('dato-evento-data')?.value || state.datiEventoData || oggiISO();
   const tipo = document.getElementById('dato-evento-tipo')?.value || 'Evento';
   const materia = (document.getElementById('dato-evento-materia')?.value || '').trim();
   DATA.eventi = Array.isArray(DATA.eventi) ? DATA.eventi : [];
   DATA.eventi.push({ id: nuovoIdDato('evento'), titolo, data, tipo, materia });
   salvaDatiManuali();
+  if (state.datiRitorno === 'calendario') {
+    state.calGiorno = data;
+    state.calMese = data.slice(0, 7);
+    state.datiRitorno = null;
+    state.datiEventoData = null;
+    openOverlay('calendario');
+    toast('Evento aggiunto al calendario');
+    return;
+  }
   state.datiTab = 'eventi';
   renderOverlay();
   renderScreens(true);
@@ -1087,7 +1190,10 @@ function htmlEventi() {
         <div class="mini"><div class="k">Compiti</div><div class="v">${compiti}</div></div>
         <div class="mini"><div class="k">Da giust.</div><div class="v">${daGiust}</div></div>
       </div>
-      <button class="btn small ghost" data-act="dati" data-v="eventi" style="margin:0 0 12px">+ Aggiungi evento</button>
+      <div class="rowflex" style="margin:0 0 12px;gap:8px">
+        <button class="btn small ghost" data-act="calendario">🗓️ Apri calendario</button>
+        <button class="btn small ghost" data-act="dati" data-v="eventi">+ Aggiungi evento</button>
+      </div>
       ${next ? `<div class="hero" style="margin:0 0 8px">
         <div class="eyebrow">PROSSIMO IMPEGNO</div>
         <div style="font-size:24px;font-weight:800;letter-spacing:-.8px;margin-top:6px">${esc(next.titolo)}</div>

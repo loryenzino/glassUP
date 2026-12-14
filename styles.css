@@ -353,6 +353,40 @@ html[data-preset="google"] .shortcut { border-radius: 22px; }
 html[data-preset="google"] .chip,
 html[data-preset="google"] .pill { border-radius: 999px; }
 
+/* Preset One UI: superfici squircle, toni freddi, pillole discrete */
+html[data-preset="oneui"] {
+  --lens-size: 60px;
+  --ui-radius: 26px;
+  --font-main: "One UI Sans", "Samsung One UI", "Segoe UI", system-ui, sans-serif;
+}
+html[data-preset="oneui"] body { font-family: var(--font-main); }
+html[data-preset="oneui"] #tabbar .glass-lens {
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--accent) 12%, rgba(120, 150, 190, .18));
+}
+html[data-preset="oneui"] #tabbar .bar-shell { border-radius: 30px; }
+html[data-preset="oneui"] .hero,
+html[data-preset="oneui"] .sheet,
+html[data-preset="oneui"] .card { border-radius: 28px; }
+html[data-preset="oneui"] .chip { border-radius: 12px; }
+
+/* Preset Frosted Glass: vetro spesso, opacità bassa, riflessi marcati */
+html[data-preset="frosted"] {
+  --lens-size: 70px;
+  --ui-radius: 30px;
+}
+html[data-preset="frosted"] #tabbar .glass-lens {
+  border-radius: 26px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 10px 34px rgba(120,160,220,.22);
+}
+html[data-preset="frosted"] #tabbar .lens-spec { opacity: .9; }
+html[data-preset="frosted"] .hero,
+html[data-preset="frosted"] .sheet,
+html[data-preset="frosted"] .card,
+html[data-preset="frosted"] .shortcut { border-radius: 30px; }
+html[data-preset="frosted"] .chip,
+html[data-preset="frosted"] .pill { border-radius: 999px; }
+
 /* Ripple Material */
 .rip {
   position: absolute;
@@ -1687,6 +1721,12 @@ html[data-theme="light"] .preset-preview { background: linear-gradient(160deg, #
 .preset-preview.google { background: linear-gradient(160deg, #1b1b1f, #0e0e10); }
 .preset-preview.google i { border-radius: 999px; }
 .preset-preview.google i:nth-child(2) { background: var(--accent); }
+.preset-preview.oneui { background: linear-gradient(160deg, #283244, #121824); }
+.preset-preview.oneui i { border-radius: 8px; background: rgba(255,255,255,.28); }
+.preset-preview.oneui i:nth-child(2) { background: var(--accent); }
+.preset-preview.frosted { background: linear-gradient(160deg, rgba(255,255,255,.7), rgba(170,200,255,.5)); }
+.preset-preview.frosted i { border-radius: 14px; background: rgba(255,255,255,.85); }
+.preset-preview.frosted i:nth-child(2) { background: var(--accent); }
 .preset-name { display: block; font-size: 13.5px; font-weight: 750; letter-spacing: -0.2px; }
 .preset-desc { display: block; font-size: 11px; color: var(--text-2); margin-top: 2px; }
 
@@ -1777,6 +1817,38 @@ html[data-theme="light"] .preset-preview { background: linear-gradient(160deg, #
   border: 1px solid var(--hairline);
 }
 .form-card .text-input { width: 100%; }
+
+/* ---------- Calendario mensile ---------- */
+.gcal-top { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.gcal-top .icon-btn { width: 36px; height: 36px; flex: 0 0 auto; }
+.gcal-mese {
+  flex: 1; text-align: center; font-size: 17px; font-weight: 750;
+  letter-spacing: -0.4px; text-transform: capitalize;
+}
+.gcal-week, .gcal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.gcal-week { margin-bottom: 6px; }
+.gcal-week span { text-align: center; font-size: 10px; font-weight: 750; color: var(--text-3); }
+.gcal-cell {
+  position: relative; aspect-ratio: 1 / 1; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border-radius: 13px; border: 1px solid transparent;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text); transition: transform .16s var(--spring), background .18s ease;
+}
+.gcal-cell:active { transform: scale(.92); }
+.gcal-cell.gcal-vuota { visibility: hidden; }
+.gcal-cell.gcal-oggi { border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
+.gcal-cell.gcal-sel { background: var(--accent); color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent); }
+.gcal-num { font-size: 13px; font-weight: 650; line-height: 1; }
+.gcal-dots { display: flex; gap: 2px; height: 4px; }
+.gcal-dots i { width: 4px; height: 4px; border-radius: 50%; }
+.gcal-evento { background: #0A84FF; }
+.gcal-compito { background: #FF9F0A; }
+.gcal-voto { background: #30D158; }
+.gcal-presenza { background: #BF5AF2; }
+.gcal-studio { background: #FF375F; }
+.gcal-cell.gcal-sel .gcal-dots i { background: #fff; }
+.gcal-marker { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 
 .cal-card {
   margin: 0 14px;
@@ -1923,6 +1995,8 @@ body.has-mini #app { padding-bottom: calc(var(--tab-h) + var(--safe-bottom) + 84
 @media (max-width: 400px) {
   :root { --lens-size: 50px; }
   html[data-preset="google"] { --lens-size: 56px; }
+  html[data-preset="oneui"] { --lens-size: 54px; }
+  html[data-preset="frosted"] { --lens-size: 62px; }
   #tabbar .tab span { font-size: 8.8px; }
   .studio-stats { gap: 6px; }
   .studio-stats b { font-size: 16px; }

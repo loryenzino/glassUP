@@ -157,6 +157,7 @@ function renderScopri() {
       <div class="shortcut-grid">
         ${[
           ['I miei dati', '📝', 'dati'],
+          ['Calendario', '🗓️', 'calendario'],
           ['Compiti', '📚', 'homework'],
           ['Presenze', '🕐', 'attendance'],
           ['Eventi', '📅', 'events'],

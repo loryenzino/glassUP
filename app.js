@@ -41,7 +41,7 @@
     const dark = isDark();
     const root = document.documentElement;
     root.dataset.theme = dark ? 'dark' : 'light';
-    root.dataset.preset = s.preset === 'google' ? 'google' : 'apple';
+    root.dataset.preset = ['google', 'oneui', 'frosted'].includes(s.preset) ? s.preset : 'apple';
     root.dataset.labels = s.labels || 'always';
     root.dataset.amoled = s.amoled ? 'true' : 'false';
     root.dataset.perf = prestazioniForzate() ? 'on' : 'off';
@@ -735,6 +735,25 @@
         break;
       case 'homework': openOverlay('homework'); break;
       case 'attendance': openOverlay('attendance'); break;
+      case 'calendario': openOverlay('calendario'); break;
+      case 'cal-prev': calSpostaMese(-1); break;
+      case 'cal-next': calSpostaMese(1); break;
+      case 'cal-oggi':
+        state.calGiorno = oggiISO();
+        state.calMese = state.calGiorno.slice(0, 7);
+        renderOverlay();
+        break;
+      case 'cal-giorno':
+        state.calGiorno = el.dataset.d;
+        state.calMese = state.calGiorno.slice(0, 7);
+        renderOverlay();
+        break;
+      case 'cal-add':
+        state.datiTab = 'eventi';
+        state.datiEventoData = state.calGiorno || oggiISO();
+        state.datiRitorno = 'calendario';
+        openOverlay('dati');
+        break;
       case 'dati':
         state.datiTab = el.dataset.v || state.datiTab || 'profilo';
         openOverlay('dati');
@@ -846,7 +865,7 @@
         applicaPresetValori(el.dataset.v);
         applicaAspetto();
         renderOverlay();
-        toast(el.dataset.v === 'google' ? 'Stile Pixel attivato' : 'Stile Liquid Glass attivato');
+        toast(`${PRESET[el.dataset.v]?.nome || 'Stile'} attivato`);
         break;
       case 'toggle-refract':
         state.settings.refract = !state.settings.refract;
@@ -873,7 +892,7 @@
         installaIconaCustom();
         break;
       case 'reset-aspetto':
-        applicaPresetValori(state.settings.preset === 'google' ? 'google' : 'apple');
+        applicaPresetValori(state.settings.preset || 'apple');
         state.settings.background = 'aurora';
         state.settings.fontScale = 100;
         state.settings.amoled = false;

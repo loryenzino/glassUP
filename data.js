@@ -161,7 +161,7 @@ function defaultState() {
       oraNotifica: 18,
       profilo: 0,
       /* Design system e personalizzazione granulare */
-      preset: 'apple',          // apple | google
+      preset: 'apple',          // apple | google | oneui | frosted
       glass: 70,                // intensità vetro 0-100
       blur: 26,                 // px di sfocatura
       opacity: 62,              // opacità superfici 0-100
@@ -750,9 +750,19 @@ const PRESET = {
     density: 100, iconSize: 23, labels: 'always', ripple: false, spring: true,
   },
   google: {
-    nome: 'Google · Material 3',
+    nome: 'Google · Material 3 Expressive',
     glass: 0, blur: 0, opacity: 96, refract: false, radius: 18,
     density: 96, iconSize: 24, labels: 'active', ripple: true, spring: true,
+  },
+  oneui: {
+    nome: 'Samsung · One UI',
+    glass: 52, blur: 16, opacity: 80, refract: false, radius: 26,
+    density: 100, iconSize: 22, labels: 'active', ripple: true, spring: true,
+  },
+  frosted: {
+    nome: 'Frosted Glass',
+    glass: 94, blur: 38, opacity: 34, refract: true, radius: 30,
+    density: 104, iconSize: 22, labels: 'always', ripple: false, spring: true,
   },
 };
 
@@ -794,6 +804,8 @@ const RICOMPENSE = [
   { id: 'accento-ciano', nome: 'Accento Ciano', costo: 150, emoji: '🩵', colore: '#22D3EE' },
   { id: 'stile-google', nome: 'Stile Pixel', costo: 250, emoji: '🤖', preset: 'google' },
   { id: 'stile-apple', nome: 'Stile Liquid Glass', costo: 250, emoji: '🍎', preset: 'apple' },
+  { id: 'stile-oneui', nome: 'Stile One UI', costo: 250, emoji: '📱', preset: 'oneui' },
+  { id: 'stile-frosted', nome: 'Stile Frosted Glass', costo: 250, emoji: '❄️', preset: 'frosted' },
 ];
 
 function riscattaRicompensa(id) {

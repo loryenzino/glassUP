@@ -14,6 +14,7 @@ Il registro DiDiUP/Argo con un'altra faccia: media sempre in vista, voti come ca
 - **Buste** — pacchetti da 3 carte, apertura animata carta per carta, rarità con effetti, album filtrabile, busta del giorno con serie, probabilità.
 - **Tutto** — timeline unica di voti, compiti, eventi, note, bacheca e diario, con filtri.
 - **Studio** — timer di concentrazione con mini-player, musica Lo-Fi sintetizzata offline, planner con calendario, appunti locali, obiettivi, lavagna con export PNG, libri digitali, assistente AI BYOK (Gemini) e reward system.
+- **Calendario** — vista mensile con navigazione, pallini per categoria e dettaglio del giorno selezionato; eventi, compiti, voti, presenze e impegni di Studio uniti. Si apre da *Scopri → Calendario* o da *Eventi → Apri calendario*.
 - **Cerca** — ricerca in voti, materie, compiti, docenti, bacheca.
 - **Extra** — calcolatrice, sufficienza, pagella, focus con XP, presenze, eventi, bacheca, dettaglio materia, **GlassUP Wrapped**.
 - **I miei dati** — inserimento manuale di nome, scuola, classe, voti, presenze (assenze, ritardi, uscite), compiti ed eventi, con modifica ed eliminazione. Tutto resta in `localStorage` e non richiede account Argo.
