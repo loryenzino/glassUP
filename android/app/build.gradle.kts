@@ -12,7 +12,7 @@ android {
         applicationId = "it.loren.didupglass"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
+        versionCode = 10
         versionName = "2.3"
     }
 

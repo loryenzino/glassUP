@@ -61,6 +61,8 @@ import it.loren.didupglass.ui.screens.SettingsScreen
 import it.loren.didupglass.ui.screens.TimelineScreen
 import it.loren.didupglass.ui.screens.ToolsScreen
 import it.loren.didupglass.ui.screens.WebLoginScreen
+import it.loren.didupglass.ui.liquidglass.backdrops.layerBackdrop
+import it.loren.didupglass.ui.liquidglass.backdrops.rememberLayerBackdrop
 import androidx.compose.foundation.shape.CircleShape
 
 @Composable
@@ -144,6 +146,8 @@ private fun MainContent(sessione: Sessione, state: AppState, vm: AppViewModel) {
     var overlay by rememberSaveable { mutableStateOf("") }
     var reveal by remember { mutableStateOf<Reveal?>(null) }
     val dark = LocalGlassDark.current
+    // Contenuto registrato come "backdrop": la barra in vetro lo rifrange.
+    val barBackdrop = rememberLayerBackdrop()
 
     val carte = remember(sessione.dashboard.voti) { Carte.daVoti(sessione.dashboard.voti) }
     val chiuse = remember(carte, state.progresso.carteAperte) {
@@ -163,7 +167,7 @@ private fun MainContent(sessione: Sessione, state: AppState, vm: AppViewModel) {
     BackHandler(enabled = overlay.isNotEmpty()) { overlay = "" }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().layerBackdrop(barBackdrop)) {
             AnimatedContent(
                 targetState = tab,
                 modifier = Modifier.weight(1f),
@@ -221,6 +225,7 @@ private fun MainContent(sessione: Sessione, state: AppState, vm: AppViewModel) {
         AppleTabBar(
             selected = tab,
             onSelect = { tab = it },
+            backdrop = barBackdrop,
             badgeBuste = chiuse.size,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
