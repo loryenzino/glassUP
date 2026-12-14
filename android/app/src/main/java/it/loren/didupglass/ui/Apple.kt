@@ -89,8 +89,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.loren.didupglass.ui.liquidglass.Backdrop
-import it.loren.didupglass.ui.liquidglass.LiquidBottomTab
-import it.loren.didupglass.ui.liquidglass.LiquidBottomTabs
+import it.loren.didupglass.ui.liquidglass.drawBackdrop
+import it.loren.didupglass.ui.liquidglass.effects.blur
+import it.loren.didupglass.ui.liquidglass.effects.vibrancy
 import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------
@@ -314,73 +315,127 @@ fun AppleTabBar(
     // Sui fondi chiari l'accento pieno perde contrasto: lo si scurisce un poco.
     val tinta = if (dark) accent else blend(accent, Color.Black, 0.24f)
 
-    // Lambda stabile: LiquidBottomTabs la usa come chiave di remember.
-    val selectedIndex = remember(selected) { { selected } }
+    val shape = RoundedCornerShape(28.dp)
+    val pillShape = RoundedCornerShape(22.dp)
+    val barHeight = 58.dp
 
     Box(
         modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
     ) {
-        // Vetro liquido di ConvX (Kyant backdrop): sfocatura, lente e vibrancy
-        // applicate al contenuto che scorre dietro la barra.
-        LiquidBottomTabs(
-            selectedTabIndex = selectedIndex,
-            onTabSelected = { index ->
-                if (index != selected) {
-                    haptics(HapticFeedbackType.TextHandleMove)
-                    onSelect(index)
-                }
-            },
-            backdrop = backdrop,
-            tabsCount = APPLE_TABS.size,
-            isLightTheme = !dark,
-            accentColor = tinta,
-            height = 66.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            APPLE_TABS.forEachIndexed { index, tab ->
-                val attivo = index == selected
-                LiquidBottomTab(onClick = { onSelect(index) }) {
-                    Box {
-                        Icon(
-                            imageVector = if (attivo) tab.selectedIcon else tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (attivo) onBackground else onBackground.copy(alpha = 0.55f),
-                            modifier = Modifier.size(23.dp),
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .height(barHeight)
+                // Vetro della barra: sfoca e satura il contenuto che scorre dietro.
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { shape },
+                    effects = {
+                        vibrancy()
+                        blur(22.dp.toPx())
+                    },
+                    onDrawSurface = {
+                        drawRect(
+                            if (dark) Color(0xFF141418).copy(alpha = 0.55f)
+                            else Color.White.copy(alpha = 0.62f)
                         )
-                        if (index == 2 && badgeBuste > 0) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 9.dp, y = (-5).dp)
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(accent)
-                                    .border(
-                                        1.5.dp,
-                                        if (dark) Color(0xFF101013) else Color.White,
-                                        CircleShape,
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    if (badgeBuste > 9) "9+" else "$badgeBuste",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, lineHeight = 9.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = coloreSopra(accent),
-                                )
+                    },
+                )
+                .border(
+                    width = 0.5.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (dark) 0.22f else 0.90f),
+                            Color.White.copy(alpha = 0.05f),
+                        )
+                    ),
+                    shape = shape,
+                )
+        ) {
+            val itemWidth = maxWidth / APPLE_TABS.size
+            val pillWidth = itemWidth - 8.dp
+
+            // Capsula di selezione: scivola da una voce all'altra con una molla.
+            val pillX by animateDpAsState(
+                targetValue = itemWidth * selected + 4.dp,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                label = "pillX",
+            )
+
+            Box(
+                Modifier
+                    .offset(x = pillX, y = 7.dp)
+                    .width(pillWidth)
+                    .height(44.dp)
+                    .clip(pillShape)
+                    .background(tinta.copy(alpha = if (dark) 0.26f else 0.16f))
+                    .border(
+                        width = 0.5.dp,
+                        color = Color.White.copy(alpha = if (dark) 0.18f else 0.55f),
+                        shape = pillShape,
+                    )
+            )
+
+            Row(
+                Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                APPLE_TABS.forEachIndexed { index, tab ->
+                    val attivo = index == selected
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .pressable(scaleDown = 0.94f) {
+                                if (!attivo) haptics(HapticFeedbackType.TextHandleMove)
+                                onSelect(index)
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box {
+                            Icon(
+                                imageVector = if (attivo) tab.selectedIcon else tab.icon,
+                                contentDescription = tab.label,
+                                tint = if (attivo) tinta else onBackground.copy(alpha = 0.55f),
+                                modifier = Modifier.size(23.dp),
+                            )
+                            if (index == 2 && badgeBuste > 0) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 9.dp, y = (-5).dp)
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(accent)
+                                        .border(
+                                            1.5.dp,
+                                            if (dark) Color(0xFF101013) else Color.White,
+                                            CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        if (badgeBuste > 9) "9+" else "$badgeBuste",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, lineHeight = 9.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = coloreSopra(accent),
+                                    )
+                                }
                             }
                         }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
+                            fontWeight = if (attivo) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (attivo) tinta else onBackground.copy(alpha = 0.55f),
+                            maxLines = 1,
+                        )
                     }
-                    Text(
-                        tab.label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
-                        fontWeight = if (attivo) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (attivo) onBackground else onBackground.copy(alpha = 0.55f),
-                        maxLines = 1,
-                    )
                 }
             }
         }
