@@ -15,7 +15,7 @@ object Esporta {
         val root = JSONObject()
 
         root.put("app", "glassUP")
-        root.put("versione", "1.7")
+        root.put("versione", "2.3")
         root.put("esportato", LocalDate.now().toString())
         root.put("nome", sessione.profilo.nomeCompleto)
         root.put("scuola", sessione.scuola)

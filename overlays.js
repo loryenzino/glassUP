@@ -288,7 +288,7 @@ function htmlImpostazioni() {
         <div class="label">Informazioni</div>
         <div class="box">
           <div class="settings-row" style="display:block">
-            <div class="t">glassUP 2.2 · web</div>
+            <div class="t">glassUP 2.3 · web</div>
             <div class="d">Dati aggiornati: ${dataAgg} · ${(DATA.voti || []).length} voti</div>
           </div>
           <div class="settings-row" style="display:block">
@@ -341,7 +341,7 @@ function htmlWrapped() {
         <div><b>${w.punti}</b><span>punti</span></div>
         <div><b>${w.streak}🔥</b><span>serie</span></div>
       </div>
-      <div class="wr-foot">Livello ${w.livello} · glassUP 2.2</div>
+      <div class="wr-foot">Livello ${w.livello} · glassUP 2.3</div>
       <div class="rowflex" style="margin-top:16px">
         <button class="btn" data-act="wrapped-save">Salva immagine</button>
         <button class="btn ghost" data-act="close-overlay">Chiudi</button>

@@ -458,7 +458,7 @@ fun SettingsScreen(
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth(), padding = 18.dp) {
                         Text(
-                            "glassUP 1.7",
+                            "glassUP 2.3",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onBackground,

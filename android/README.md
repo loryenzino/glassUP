@@ -1,4 +1,4 @@
-# glassUP 1.2
+# glassUP 2.3
 
 Client **non ufficiale** per DiDUP / Argo Famiglia (Android), con interfaccia in stile iOS/ConvX "liquid glass".
 
@@ -7,7 +7,7 @@ Client **non ufficiale** per DiDUP / Argo Famiglia (Android), con interfaccia in
 
 ## Installazione
 
-1. Copia `glassUP-1.2.apk` sul telefono.
+1. Copia `glassUP-2.3.apk` sul telefono.
 2. Apri il file e consenti l'installazione da origini sconosciute.
 3. Accetta il permesso notifiche (serve per i promemoria del giorno prima).
 

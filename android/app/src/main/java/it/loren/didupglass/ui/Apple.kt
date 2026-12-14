@@ -48,6 +48,11 @@ import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
@@ -276,14 +281,18 @@ fun DetailHeader(
 // Barra inferiore in stile Apple Music
 // ---------------------------------------------------------------------------
 
-private data class AppleTab(val icon: ImageVector, val label: String)
+private data class AppleTab(
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val label: String,
+)
 
 private val APPLE_TABS = listOf(
-    AppleTab(Icons.Rounded.Home, "Scopri"),
-    AppleTab(Icons.Rounded.Assessment, "Voti"),
-    AppleTab(Icons.Rounded.AutoAwesome, "Buste"),
-    AppleTab(Icons.Rounded.History, "Tutto"),
-    AppleTab(Icons.Rounded.Search, "Cerca"),
+    AppleTab(Icons.Outlined.Home, Icons.Rounded.Home, "Scopri"),
+    AppleTab(Icons.Outlined.Assessment, Icons.Rounded.Assessment, "Voti"),
+    AppleTab(Icons.Outlined.AutoAwesome, Icons.Rounded.AutoAwesome, "Buste"),
+    AppleTab(Icons.Outlined.History, Icons.Rounded.History, "Tutto"),
+    AppleTab(Icons.Outlined.Search, Icons.Rounded.Search, "Cerca"),
 )
 
 @Composable
@@ -302,158 +311,198 @@ fun AppleTabBar(
     val selectedNow by rememberUpdatedState(selected)
     val onSelectNow by rememberUpdatedState(onSelect)
 
-    BoxWithConstraints(
+    // Sui fondi chiari l'accento pieno perde contrasto: lo si scurisce un poco.
+    val tinta = if (dark) accent else blend(accent, Color.Black, 0.24f)
+    val barHeight = 60.dp
+    val shape = RoundedCornerShape(percent = 50)
+
+    Box(
         modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, top = 28.dp, bottom = 12.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
     ) {
-        val itemWidth = maxWidth / count
-        val barHeight = 66.dp
-        val bubbleSize = 82.dp
-        val shape = RoundedCornerShape(barHeight / 2)
-
-        // La bolla scivola da un tab all'altro con una molla morbida.
-        val bubbleX by animateDpAsState(
-            targetValue = itemWidth * selected + (itemWidth - bubbleSize) / 2,
-            animationSpec = spring(dampingRatio = 0.52f, stiffness = 300f),
-            label = "bubbleX",
-        )
-
-        // Corpo "glass" flottante della barra.
-        Box(
+        BoxWithConstraints(
             Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(barHeight)
-                .shadow(18.dp, shape)
-                .clip(shape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            if (dark) Color(0xD9111113) else Color(0xEAFFFFFF),
-                            if (dark) Color(0xF70A0A0C) else Color(0xF5F3F3F7),
-                        )
-                    )
-                )
-                .border(0.7.dp, onBackground.copy(alpha = 0.13f), shape)
-        )
-
-        // Alone del tab attivo, disegnato sopra al vetro e sotto alle icone.
-        Box(
-            Modifier
-                .offset(x = bubbleX, y = (bubbleSize - barHeight) / 2)
-                .size(bubbleSize)
-                .background(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accent.copy(alpha = if (dark) 0.34f else 0.24f),
-                            accent.copy(alpha = if (dark) 0.12f else 0.09f),
-                            Color.Transparent,
-                        )
-                    ),
-                    shape = CircleShape,
-                )
-        )
-
-        Row(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(barHeight)
-                // Slider: trascinando la barra si cambia tab, come in ConvX.
-                .pointerInput(itemWidth, count) {
-                    val widthPx = itemWidth.toPx()
-                    var accum = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { accum = 0f },
-                    ) { change, dragAmount ->
-                        change.consume()
-                        accum += dragAmount
-                        val soglia = widthPx * 0.55f
-                        val attuale = selectedNow
-                        when {
-                            accum > soglia && attuale < count - 1 -> {
-                                accum -= widthPx
-                                haptics(HapticFeedbackType.TextHandleMove)
-                                onSelectNow(attuale + 1)
-                            }
-                            accum < -soglia && attuale > 0 -> {
-                                accum += widthPx
-                                haptics(HapticFeedbackType.TextHandleMove)
-                                onSelectNow(attuale - 1)
-                            }
-                        }
-                    }
-                },
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            APPLE_TABS.forEachIndexed { index, tab ->
-                val selectedTab = index == selected
-                val scale by animateFloatAsState(
-                    targetValue = if (selectedTab) 1.12f else 1f,
-                    animationSpec = spring(dampingRatio = 0.42f, stiffness = 520f),
-                    label = "tabScale$index",
-                )
-                val tint by animateColorAsState(
-                    targetValue = if (selectedTab) accent else onBackground.copy(alpha = 0.52f),
-                    label = "tabTint$index",
-                )
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .height(barHeight)
-                        .pressable(scaleDown = 0.92f) {
-                            if (!selectedTab) haptics(HapticFeedbackType.TextHandleMove)
-                            onSelect(index)
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box {
-                        Icon(
-                            tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier
-                                .size(23.dp)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                        )
-                        if (index == 2 && badgeBuste > 0) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 7.dp, y = (-3).dp)
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(accent)
-                                    .border(
-                                        1.5.dp,
-                                        if (dark) Color(0xFF0A0A0C) else Color.White,
-                                        CircleShape,
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    if (badgeBuste > 9) "9+" else "$badgeBuste",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, lineHeight = 9.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = coloreSopra(accent),
+            val itemWidth = maxWidth / count
+            val puckWidth = itemWidth - 10.dp
+            val puckHeight = barHeight - 12.dp
+            val puckShape = RoundedCornerShape(percent = 50)
+
+            // La pillola di selezione scivola da un tab all'altro con una molla.
+            val puckX by animateDpAsState(
+                targetValue = itemWidth * selected + (itemWidth - puckWidth) / 2,
+                animationSpec = spring(dampingRatio = 0.68f, stiffness = 340f),
+                label = "puckX",
+            )
+
+            // Corpo in vetro: capsula translucida, ombra morbida e bordo luminoso.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .shadow(
+                        elevation = if (dark) 18.dp else 12.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = if (dark) 0.60f else 0.14f),
+                        spotColor = Color.Black.copy(alpha = if (dark) 0.60f else 0.14f),
+                    )
+                    .clip(shape)
+                    .background(
+                        Brush.verticalGradient(
+                            if (dark) {
+                                listOf(
+                                    Color(0xFF1C1C21).copy(alpha = 0.86f),
+                                    Color(0xFF0B0B0D).copy(alpha = 0.92f),
+                                )
+                            } else {
+                                listOf(
+                                    Color.White.copy(alpha = 0.94f),
+                                    Color(0xFFEDEDF3).copy(alpha = 0.92f),
                                 )
                             }
-                        }
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        tab.label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
-                        fontWeight = if (selectedTab) FontWeight.SemiBold else FontWeight.Medium,
-                        color = tint,
-                        maxLines = 1,
+                        )
                     )
+                    .border(
+                        width = 0.8.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (dark) 0.24f else 0.95f),
+                                Color.White.copy(alpha = if (dark) 0.04f else 0.35f),
+                            )
+                        ),
+                        shape = shape,
+                    )
+            )
+
+            // Pillola sotto al tab attivo: vetro più chiaro tinto d'accento.
+            Box(
+                Modifier
+                    .offset(x = puckX, y = (barHeight - puckHeight) / 2)
+                    .width(puckWidth)
+                    .height(puckHeight)
+                    .clip(puckShape)
+                    .background(
+                        Brush.verticalGradient(
+                            if (dark) {
+                                listOf(accent.copy(alpha = 0.30f), accent.copy(alpha = 0.16f))
+                            } else {
+                                listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.12f))
+                            }
+                        )
+                    )
+                    .border(
+                        width = 0.8.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (dark) 0.30f else 0.90f),
+                                accent.copy(alpha = 0.30f),
+                            )
+                        ),
+                        shape = puckShape,
+                    )
+            )
+
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    // Trascinando la barra si cambia tab, come in ConvX.
+                    .pointerInput(itemWidth, count) {
+                        val widthPx = itemWidth.toPx()
+                        var accum = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { accum = 0f },
+                        ) { change, dragAmount ->
+                            change.consume()
+                            accum += dragAmount
+                            val soglia = widthPx * 0.55f
+                            val attuale = selectedNow
+                            when {
+                                accum > soglia && attuale < count - 1 -> {
+                                    accum -= widthPx
+                                    haptics(HapticFeedbackType.TextHandleMove)
+                                    onSelectNow(attuale + 1)
+                                }
+                                accum < -soglia && attuale > 0 -> {
+                                    accum += widthPx
+                                    haptics(HapticFeedbackType.TextHandleMove)
+                                    onSelectNow(attuale - 1)
+                                }
+                            }
+                        }
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                APPLE_TABS.forEachIndexed { index, tab ->
+                    val selectedTab = index == selected
+                    val scale by animateFloatAsState(
+                        targetValue = if (selectedTab) 1.08f else 1f,
+                        animationSpec = spring(dampingRatio = 0.45f, stiffness = 560f),
+                        label = "tabScale$index",
+                    )
+                    val tint by animateColorAsState(
+                        targetValue = if (selectedTab) tinta else onBackground.copy(alpha = 0.50f),
+                        label = "tabTint$index",
+                    )
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .pressable(scaleDown = 0.94f) {
+                                if (!selectedTab) haptics(HapticFeedbackType.TextHandleMove)
+                                onSelect(index)
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box {
+                            Icon(
+                                imageVector = if (selectedTab) tab.selectedIcon else tab.icon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                    },
+                            )
+                            if (index == 2 && badgeBuste > 0) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 8.dp, y = (-4).dp)
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(accent)
+                                        .border(
+                                            1.5.dp,
+                                            if (dark) Color(0xFF101013) else Color.White,
+                                            CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        if (badgeBuste > 9) "9+" else "$badgeBuste",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, lineHeight = 9.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = coloreSopra(accent),
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
+                            fontWeight = if (selectedTab) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
